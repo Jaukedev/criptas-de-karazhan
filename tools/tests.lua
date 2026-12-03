@@ -756,7 +756,7 @@ check("misma posición después", math.abs(g.hero.x - back.hero.x) + math.abs(g.
 check("mismo aleatorio después", g.rng(1000), back.rng(1000))
 check("guardado viejo se ignora", Meta.Restore({ version = 0 }), nil)
 -- la copia no comparte tablas con la partida
-saved.hero.hp = -5
+saved.heroes[1].hp = -5
 check("copia independiente", g.hero.hp ~= -5, true)
 
 -- ============ fase 8: Cripta del Día, repeticiones verificables y rankings ============
@@ -1017,3 +1017,98 @@ for _, gm in ipairs(SalaDeJuegos.games) do if gm.id == "criptas" then found = gm
 check("criptas en la sala de juegos", found ~= nil, true)
 found.open()
 check("se abre desde la sala", ns.UI.frame:IsShown(), true)
+
+-- ============ fase 7: equipo ============
+local Party = ns.Party
+-- dos héroes en una partida: cada uno con su raza, clase y teclas
+local tg = E.New(77, { team = { { race = "orc", class = "warrior", name = "A" }, { race = "gnome", class = "mage", name = "B" } }, me = 2 })
+check("dos héroes", #tg.heroes, 2)
+check("yo soy el segundo", tg.hero, tg.heroes[2])
+check("cada uno su clase", tg.heroes[1].active .. tg.heroes[2].active, "chargeblink")
+check("no aparecen encimados", tg.heroes[1].x ~= tg.heroes[2].x or tg.heroes[1].y ~= tg.heroes[2].y, true)
+local bx = tg.heroes[2].x
+run(tg, { {}, { right = true } }, 20)
+check("se mueve solo el que aprieta", tg.heroes[2].x > bx and tg.heroes[1].x == 7.5, true)
+-- la experiencia es para todos; cada uno elige su mejora
+tg:GainXp(5)
+check("los dos suben", tg.heroes[1].level .. tg.heroes[2].level, "22")
+check("elige primero el primero", tg.choiceFor, 1)
+tg:Step({ {}, { choose = 1 } })
+check("el otro no puede elegir por él", tg.choiceFor, 1)
+tg:Step({ { choose = 2 }, {} })
+check("luego el segundo", tg.choiceFor, 2)
+tg:Step({ {}, { choose = 3 } })
+check("sin mejoras pendientes", tg.choice, nil)
+-- caer no termina la partida si queda alguien; al bajar vuelve
+tg.heroes[1].hp, tg.heroes[1].invuln = 1, 0
+tg.hero = tg.heroes[1]
+tg:HurtHero(1, 0, 0)
+check("cae uno", tg.heroes[1].dead, true)
+check("la partida sigue", tg.over, false)
+tg.hero = tg.heroes[2]
+tg:NextFloor()
+check("al bajar se levanta", tg.heroes[1].dead == nil and tg.heroes[1].hp > 0, true)
+tg.heroes[1].hp, tg.heroes[2].hp, tg.heroes[1].invuln, tg.heroes[2].invuln = 1, 1, 0, 0
+for _, h in ipairs(tg.heroes) do tg.hero = h; tg:HurtHero(1, 0, 0) end
+check("caen todos: fin", tg.over, true)
+-- guardar: el héroe sigue siendo el mismo de la lista
+local sv = Meta.Restore(Meta.Snapshot(E.New(5)))
+check("guardado: mismo héroe", sv.hero, sv.heroes[1])
+
+-- expedición: sala de equipo por el grupo, misma cripta para todos, se cuentan cómo van
+local psent = {}
+_G.C_ChatInfo.SendAddonMessage = function(prefix, msg, kind) if prefix == Party.PREFIX then psent[#psent + 1] = { msg, kind } end end
+_G.IsInGroup = function() return true end
+_G.UnitName = function() return "Ana" end
+ns.db = ns.Meta.Init({ realClass = "warrior", realRace = "human" })
+check("abro la sala", Party.Open("human", "warrior"), true)
+check("aviso al grupo", psent[#psent][1] .. psent[#psent][2], "LPARTY")
+check("sola no empieza", Party.Start(1), nil)
+Party.OnMessage(Party.PREFIX, "J orc hunter", "PARTY", "Beto-Reino")
+Party.OnMessage(Party.PREFIX, "J dragon mage", "PARTY", "Malo")
+check("se suma Beto (y no una raza inventada)", #Party.lobby.list, 2)
+ns.UI.Toggle()
+ns.UI.RefreshParty()
+ns.UI.StartTeam(Party.Start(5150))
+check("arranca: mensaje con la semilla", psent[#psent][1], "G 5150 Ana:human:warrior,Beto:orc:hunter")
+local eg = ns.UI.game
+check("mi partida es de la expedición", eg.team, Party.session)
+check("misma cripta que la de Beto", signature(eg), signature(E.New(5150, { race = "orc", class = "hunter", unlocks = {} })))
+-- Beto cuenta cómo va: en mi sala se dibuja su espectro
+Party.OnMessage(Party.PREFIX, ("U 1 %d %d 50 40 5 6 3 0"):format(eg.room.x, eg.room.y), "PARTY", "Beto-Reino")
+local here = Party.Here(Party.session)
+check("Beto en mi sala", #here == 1 and here[1].m.x, 5)
+ns.UI.Draw()
+check("puntaje del equipo", Party.Score(Party.session), ns.Rank.Score(eg) + 3)
+Party.OnMessage(Party.PREFIX, "U 2 0 0 75 55 6 6 9 0", "PARTY", "Beto-Reino")
+check("bajó: ya no está en mi sala", #Party.Here(Party.session), 0)
+check("se suma su piso", Party.Score(Party.session), ns.Rank.Score(eg) + 109)
+-- no me paso del límite de WoW (1 mensaje por segundo por prefijo)
+psent = {}
+for _ = 1, 120 do Party.Update(0.5) end
+check("un mensaje cada 2 s", #psent, 30)
+check("con cómo voy", psent[1][1], Party.Line(eg))
+ns.UI.Save()
+check("no se guarda a medias", ns.db.save == nil or ns.db.save.seed ~= eg.seed, true)
+-- me caigo: aviso; terminamos cuando caen todos
+eg.over = true
+psent = {}
+Party.Update(1.2)
+check("aviso que caí", psent[1] and psent[1][1]:sub(-1), "1")
+check("Beto sigue", Party.AllOver(Party.session), false)
+Party.OnMessage(Party.PREFIX, "U 3 0 0 75 55 0 6 12 1", "PARTY", "Beto-Reino")
+check("caímos todos", Party.AllOver(Party.session), true)
+ns.UI.Draw()
+ns.UI.Press("R", true)
+check("R deja la expedición", Party.session, nil)
+-- me invitan: me sumo y empieza con lo que manda el que abrió
+Party.OnMessage(Party.PREFIX, "L", "PARTY", "Caro")
+check("me llega la invitación", Party.invite, "Caro")
+Party.Join("gnome", "mage")
+check("me sumo con mi raza", psent[#psent][1], "J gnome mage")
+Party.OnMessage(Party.PREFIX, "G 77 Caro:troll:rogue,Otro:human:priest", "PARTY", "Caro")
+check("si no estoy en la lista, no empieza", Party.session, nil)
+Party.OnMessage(Party.PREFIX, "G 77 Caro:troll:rogue,Ana:gnome:mage", "PARTY", "Caro")
+check("empieza la de Caro", ns.UI.game.team ~= nil and ns.UI.game.seed, 77)
+check("con mi raza", ns.UI.game.race, "gnome")
+Party.Leave()

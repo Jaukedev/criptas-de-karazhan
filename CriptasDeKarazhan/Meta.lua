@@ -137,6 +137,7 @@ function E.Outfit(g, opts)
 	if not opts then return end
 	local h = g.hero
 	g.race, g.class, g.unlocks = opts.race, opts.class, opts.unlocks or {}
+	h.race, h.class = opts.race, opts.class
 	local race, class = M.RACE[opts.race], M.CLASS[opts.class]
 	if race and race.stats then E.AddStats(h, race.stats) end
 	if class then
@@ -148,6 +149,7 @@ function E.Outfit(g, opts)
 	end
 	h.mana = h.maxMana
 	g.xpRate = race and race.xp or 1
+	h.xpRate = g.xpRate
 end
 
 -- Lo que pasa en la partida alimenta el bestiario, las estadísticas y los logros.
@@ -213,7 +215,7 @@ end
 -- actual (se guarda su clave) y sin lo que no hace falta (eventos, a quién golpeó la espada).
 
 M.SAVE_VERSION = 1
-local SKIP = { rng = true, room = true, events = true }
+local SKIP = { rng = true, room = true, events = true, hero = true, choiceHero = true, levelQ = true }
 
 local function copy(v, top)
 	if type(v) ~= "table" then return v end
@@ -239,7 +241,12 @@ function M.Restore(t)
 	g.rng.s = t.rngState
 	g.room = g.rooms[t.roomKey]
 	g.events = {}
-	g.hero.hit = {}
+	g.heroes = g.heroes or { copy(t.hero) } -- guardado de antes del equipo
+	for _, h in ipairs(g.heroes) do h.hit = {} end
+	g.hero = g.heroes[g.me or 1]
+	g.levelQ = {} -- solo se guarda la partida de uno: lo pendiente es suyo
+	for i = 1, g.pending or 0 do g.levelQ[i] = g.hero end
+	g.choiceHero = g.choice and g.hero
 	g.rngState, g.roomKey, g.version = nil, nil, nil
 	return g
 end

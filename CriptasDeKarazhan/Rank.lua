@@ -68,13 +68,6 @@ function R.Decode(code)
 	return rec
 end
 
-local function input(m)
-	return {
-		up = m % 2 >= 1, down = m % 4 >= 2, left = m % 8 >= 4, right = m % 16 >= 8,
-		attack = m % 32 >= 16, active = m % 64 >= 32, bomb = m >= 64,
-	}
-end
-
 -- Vuelve a jugar una repetición por partes (budget pasos por llamada, para no trabar el juego).
 -- v:Run(budget) devuelve true al terminar; v.result = { score, depth, kills, over } o v.err
 function R.Verifier(mode, period, race, class, code)
@@ -96,7 +89,7 @@ function R.Verifier(mode, period, race, class, code)
 				if t[1] == "c" then
 					g:Choose(t[2])
 				else
-					self.input, self.left = input(t[1]), t[2]
+					self.input, self.left = E.Unmask(t[1]), t[2]
 				end
 			else
 				local n = math.min(self.left, budget)

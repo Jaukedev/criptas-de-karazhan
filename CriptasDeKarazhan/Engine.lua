@@ -237,17 +237,27 @@ G.__index = G
 E.G = G -- Loot.lua le agrega el botín
 
 -- opts: race, class, unlocks (ver Meta.lua). Sin opts: héroe básico (tests).
+-- En equipo: opts.team = { {race, class, name, unlocks}, ... } y opts.me = cuál soy yo.
 function E.New(seed, opts)
 	local g = setmetatable({
 		rng = E.Rng(seed), seed = seed, depth = 0, kills = 0, time = 0, over = false, events = {},
 		shots = {}, marks = {},
 	}, G)
-	g.hero = {
-		hero = true, x = 7.5, y = 5.5, half = E.HERO.half, hp = E.HERO.hp, maxHp = E.HERO.hp,
-		fx = 0, fy = 1, walk = 0, swing = 0, cooldown = 0, invuln = 0, knock = 0, kx = 0, ky = 0, hit = {},
-	}
-	g:InitLoot()
-	if E.Outfit then E.Outfit(g, opts) end
+	g.heroes = {}
+	local team = opts and opts.team or { opts or false }
+	for i, m in ipairs(team) do
+		local h = {
+			hero = true, x = 7.5, y = 5.5, half = E.HERO.half, hp = E.HERO.hp, maxHp = E.HERO.hp,
+			fx = 0, fy = 1, walk = 0, swing = 0, cooldown = 0, invuln = 0, knock = 0, kx = 0, ky = 0, hit = {},
+			idx = i, name = m and m.name,
+		}
+		g.heroes[i], g.hero = h, h
+		g:InitLoot()
+		if E.Outfit and m then E.Outfit(g, m) end
+	end
+	g.me = opts and opts.me or 1
+	g.hero = g.heroes[g.me]
+	g.race, g.class = g.hero.race or g.race, g.hero.class or g.class
 	g:NextFloor()
 	return g
 end
@@ -269,10 +279,22 @@ function G:NextFloor()
 	self.rooms, self.room = E.Floor(self.rng, self.depth, self.unlocks)
 	self.shots, self.marks = {}, {}
 	self.arrows, self.bombs, self.placed = {}, {}, {}
-	local h = self.hero
-	h.x, h.y, h.knock, h.swing = 7.5, 5.5, 0, 0
-	if self.depth > 1 then h.hp = min(h.maxHp, h.hp + 2) end
+	for _, h in ipairs(self.heroes) do
+		if h.dead and not h.gone then h.dead, h.hp = nil, 0 end -- los caídos vuelven al bajar
+		if self.depth > 1 then h.hp = min(h.maxHp, h.hp + 2) end
+	end
+	self:PlaceTeam(7.5, 5.5, 1, 0)
 	self:emit("floor", self.depth, was ~= E.BiomeIndex(self.depth) and self:Biome().name or nil)
+end
+
+-- Pone al equipo en (x, y), uno al lado del otro sobre el eje (ax, ay) sin meterse en muros.
+local SIDE = { 0, -0.8, 0.8, -1.6, 1.6 }
+function G:PlaceTeam(x, y, ax, ay)
+	for i, h in ipairs(self.heroes) do
+		h.x, h.y, h.knock, h.swing = x, y, 0, 0
+		local s = SIDE[i] or 0
+		if s ~= 0 then self:Move(h, ax * s, ay * s) end
+	end
 end
 
 function G:Tile(tx, ty)
@@ -373,9 +395,15 @@ function G:HurtHero(dmg, sx, sy)
 		h.hp, h.invuln = min(h.maxHp, 4), 2
 		self:emit("phoenix")
 	elseif h.hp <= 0 then
-		h.hp = 0
-		self.over = true
-		self:emit("dead")
+		h.hp, h.dead, h.knock = 0, true, 0
+		local up = false
+		for _, o in ipairs(self.heroes) do up = up or not o.dead end
+		if up then
+			self:emit("down", h.idx)
+		else
+			self.over = true
+			self:emit("dead")
+		end
 	end
 	return true
 end
@@ -453,8 +481,8 @@ function G:Enter(dir)
 	self.shots, self.marks = {}, {}
 	self.arrows, self.bombs = {}, {}
 	if not next.furnished then self:Furnish(next) end
-	local h = self.hero
-	h.x, h.y, h.knock, h.swing = E.DIRS[d.opp].ex, E.DIRS[d.opp].ey, 0, 0
+	local o = E.DIRS[d.opp]
+	self:PlaceTeam(o.ex, o.ey, d.dy ~= 0 and 1 or 0, d.dx ~= 0 and 1 or 0)
 	next.visited = true
 	if not next.cleared and #next.enemies == 0 then
 		self:Populate()
@@ -647,22 +675,150 @@ end
 -- El paso ------------------------------------------------------------------------------------
 
 -- Graba las teclas de cada paso como tramos [máscara, cuántos pasos]; Choose graba { "c", n }.
-function G:Record(input)
-	local m = (input.up and 1 or 0) + (input.down and 2 or 0) + (input.left and 4 or 0) + (input.right and 8 or 0)
+-- Teclas de un paso en un número (repeticiones y equipo) y de vuelta
+function E.Mask(input)
+	return (input.up and 1 or 0) + (input.down and 2 or 0) + (input.left and 4 or 0) + (input.right and 8 or 0)
 		+ (input.attack and 16 or 0) + (input.active and 32 or 0) + (input.bomb and 64 or 0)
+end
+function E.Unmask(m)
+	return {
+		up = m % 2 >= 1, down = m % 4 >= 2, left = m % 8 >= 4, right = m % 16 >= 8,
+		attack = m % 32 >= 16, active = m % 64 >= 32, bomb = m >= 64,
+	}
+end
+
+function G:Record(input)
+	local m = E.Mask(input)
 	local r = self.rec
 	local last = r[#r]
 	if last and last[1] == m then last[2] = last[2] + 1 else r[#r + 1] = { m, 1 } end
 end
 
--- input = { up, down, left, right, attack } (attack: se pulsó en este paso)
+-- input = { up, down, left, right, attack, active, bomb, choose } (los de un toque: solo en este paso).
+-- En equipo, input es una lista con uno por héroe (en el orden de g.heroes).
+local NOINPUT = {}
 function G:Step(input)
-	if self.rec and not self.over then self:Record(input) end -- repetición (Cripta del Día)
-	if self.over or self.choice then return end -- choice: eligiendo mejora (pausa)
-	local dt, h, H, room = E.DT, self.hero, E.HERO, self.room
+	local inputs = input[1] and input or { input }
+	if self.rec and not self.over then self:Record(inputs[1]) end -- repetición (Cripta del Día)
+	if self.over then return end
+	if self.choice then -- eligiendo mejora: todo espera; en equipo elige el dueño con su tecla
+		local inp = inputs[self.choiceFor or 1]
+		if inp and inp.choose then self:Choose(inp.choose) end
+		return
+	end
+	local dt, room = E.DT, self.room
 	self.time = self.time + dt
+	local me = self.heroes[self.me or 1]
 
-	-- héroe
+	for i, h in ipairs(self.heroes) do
+		if not h.dead then
+			self.hero = h
+			if self:HeroStep(h, inputs[i] or NOINPUT, dt) then self.hero = me; return end -- cambió de sala o de piso
+		end
+	end
+
+	-- proyectiles: los frenan muros, pilares y puertas
+	local shots = {}
+	for _, s in ipairs(self.shots) do
+		s.x, s.y = s.x + s.vx * dt, s.y + s.vy * dt
+		for _, h in ipairs(self.heroes) do
+			if not s.dead and not h.dead and E.Overlap(h.x, h.y, h.half, h.half, s.x, s.y, s.half, s.half) then
+				self.hero = h
+				if self:HurtHero(s.dmg, s.x - s.vx, s.y - s.vy) then s.dead = true end
+			end
+		end
+		if not s.dead and not self:Blocked(s.x, s.y, s.half) then shots[#shots + 1] = s end
+	end
+	self.shots = shots
+
+	-- marcas en el suelo
+	local marks = {}
+	for _, m in ipairs(self.marks) do
+		m.t = m.t - dt
+		if m.t <= 0 then
+			for _, h in ipairs(self.heroes) do
+				if not h.dead and (h.x - m.x) ^ 2 + (h.y - m.y) ^ 2 < m.r * m.r then self.hero = h; self:HurtHero(m.dmg, m.x, m.y) end
+			end
+			self:emit("boom", m.x, m.y)
+		else
+			marks[#marks + 1] = m
+		end
+	end
+	self.marks = marks
+	self:StepLoot(dt)
+
+	-- enemigos: cada uno va por el héroe vivo más cercano
+	local alive = {}
+	for _, e in ipairs(room.enemies) do
+		self.hero = self:Nearest(e)
+		if e.hp > 0 and not self.over then
+			if e.stun > 0 then
+				e.stun = e.stun - dt
+				self:Move(e, e.kx * dt, e.ky * dt)
+			else
+				self:Think(e, dt)
+			end
+		end
+		if e.hp <= 0 then
+			self.kills = self.kills + 1
+			self:emit("kill", e)
+			local M = E.MOBS[e.kind]
+			if M.split and not e.exploded then
+				for _, o in ipairs({ -0.3, 0.3 }) do
+					local s = self:Mob(M.split, e.x + o, e.y)
+					alive[#alive + 1] = table.remove(room.enemies)
+					s.stun, s.kx, s.ky = 0.2, o * 20, 0
+				end
+			end
+			if e.elite == "explosive" then self:Mark(e.x, e.y, 1.4, 0.6, 1) end
+			self:OnKill(e)
+		else
+			for _, h in ipairs(self.heroes) do
+				if not h.dead and not e.faded and E.Overlap(h.x, h.y, h.half, h.half, e.x, e.y, e.half, e.half) then
+					self.hero = h
+					if self:HurtHero(E.MOBS[e.kind].dmg, e.x, e.y) and e.elite == "vampiric" then
+						e.hp = min(e.maxHp, e.hp + 2)
+					end
+				end
+			end
+			alive[#alive + 1] = e
+		end
+	end
+	room.enemies = alive
+
+	-- sala limpia: se abren las puertas; en la del jefe aparece la escalera
+	if not room.cleared and #alive == 0 and not self.over then
+		room.cleared = true
+		self.shots = {}
+		self:emit("clear")
+		if room.kind == "boss" then
+			room.tiles[6][8] = ">"
+			self:emit("stairs")
+		end
+		self:OnClear(room)
+	end
+
+	for _, h in ipairs(self.heroes) do
+		if not h.dead then self.hero = h; self:Collect(dt) end
+	end
+	self.hero = me
+end
+
+-- El héroe vivo más cercano a e (los enemigos lo persiguen)
+function G:Nearest(e)
+	local best, bd
+	for _, h in ipairs(self.heroes) do
+		if not h.dead then
+			local d = (h.x - e.x) ^ 2 + (h.y - e.y) ^ 2
+			if not bd or d < bd then best, bd = h, d end
+		end
+	end
+	return best or self.heroes[1]
+end
+
+-- Lo de un héroe en un paso. Devuelve true si cambió de sala o de piso.
+function G:HeroStep(h, input, dt)
+	local room = self.room
 	h.invuln = max(0, h.invuln - dt)
 	h.cooldown = max(0, h.cooldown - dt)
 	h.moving = false
@@ -699,11 +855,11 @@ function G:Step(input)
 	local c = self:Tile(tx, ty)
 	if c == "D" and room.cleared then
 		for dir, d in pairs(E.DIRS) do
-			if room.doors[dir] and tx == d.tx and ty == d.ty then self:Enter(dir); return end
+			if room.doors[dir] and tx == d.tx and ty == d.ty then self:Enter(dir); return true end
 		end
 	elseif c == ">" then
 		self:NextFloor()
-		return
+		return true
 	elseif c == "^" and self:SpikesUp() then
 		self:HurtHero(1, h.x - h.fx * 0.5, h.y - h.fy * 0.5)
 	elseif c == "*" and self:RuneState() == "burn" then
@@ -728,78 +884,4 @@ function G:Step(input)
 			if E.Overlap(sx, sy, sw, sh, s.x, s.y, s.half, s.half) then s.dead = true; self:emit("deflect") end
 		end
 	end
-
-	-- proyectiles: los frenan muros, pilares y puertas
-	local shots = {}
-	for _, s in ipairs(self.shots) do
-		s.x, s.y = s.x + s.vx * dt, s.y + s.vy * dt
-		if not s.dead and E.Overlap(h.x, h.y, h.half, h.half, s.x, s.y, s.half, s.half) then
-			if self:HurtHero(s.dmg, s.x - s.vx, s.y - s.vy) then s.dead = true end
-		end
-		if not s.dead and not self:Blocked(s.x, s.y, s.half) then shots[#shots + 1] = s end
-	end
-	self.shots = shots
-
-	-- marcas en el suelo
-	local marks = {}
-	for _, m in ipairs(self.marks) do
-		m.t = m.t - dt
-		if m.t <= 0 then
-			if (h.x - m.x) ^ 2 + (h.y - m.y) ^ 2 < m.r * m.r then self:HurtHero(m.dmg, m.x, m.y) end
-			self:emit("boom", m.x, m.y)
-		else
-			marks[#marks + 1] = m
-		end
-	end
-	self.marks = marks
-	self:StepLoot(dt)
-
-	-- enemigos
-	local alive = {}
-	for _, e in ipairs(room.enemies) do
-		if e.hp > 0 then
-			if e.stun > 0 then
-				e.stun = e.stun - dt
-				self:Move(e, e.kx * dt, e.ky * dt)
-			else
-				self:Think(e, dt)
-			end
-		end
-		if e.hp <= 0 then
-			self.kills = self.kills + 1
-			self:emit("kill", e)
-			local M = E.MOBS[e.kind]
-			if M.split and not e.exploded then
-				for _, o in ipairs({ -0.3, 0.3 }) do
-					local s = self:Mob(M.split, e.x + o, e.y)
-					alive[#alive + 1] = table.remove(room.enemies)
-					s.stun, s.kx, s.ky = 0.2, o * 20, 0
-				end
-			end
-			if e.elite == "explosive" then self:Mark(e.x, e.y, 1.4, 0.6, 1) end
-			self:OnKill(e)
-		else
-			if not e.faded and E.Overlap(h.x, h.y, h.half, h.half, e.x, e.y, e.half, e.half) then
-				if self:HurtHero(E.MOBS[e.kind].dmg, e.x, e.y) and e.elite == "vampiric" then
-					e.hp = min(e.maxHp, e.hp + 2)
-				end
-			end
-			alive[#alive + 1] = e
-		end
-	end
-	room.enemies = alive
-
-	-- sala limpia: se abren las puertas; en la del jefe aparece la escalera
-	if not room.cleared and #alive == 0 and not self.over then
-		room.cleared = true
-		self.shots = {}
-		self:emit("clear")
-		if room.kind == "boss" then
-			room.tiles[6][8] = ">"
-			self:emit("stairs")
-		end
-		self:OnClear(room)
-	end
-
-	self:Collect(dt)
 end

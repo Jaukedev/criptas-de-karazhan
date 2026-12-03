@@ -8,7 +8,9 @@ Karazhan sala por sala:
 
 Todo pasa dentro del addon, con arte propio.
 
-**Estado: 0.7.0.** Incluye:
+**Estado: 0.8.0.** Incluye:
+- **Expedición en equipo** (2 a 5 del grupo): todos bajan por la misma cripta, se ven como espectros
+  en la misma sala y suman un puntaje de equipo. Solo mensajes de addon al grupo, cada 2 s;
 - **Cripta del Día** y **Cripta de la Semana**: la misma cripta para todos, sin desbloqueos, con
   ranking del reino (canal oculto, como Asedio) y de la hermandad por temporadas de 30 días. Sin
   ranking mundial ni nada externo. Cada puntaje ajeno se comprueba volviendo a jugar su repetición

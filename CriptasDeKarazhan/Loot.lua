@@ -137,7 +137,7 @@ function G:InitLoot()
 	h.crit, h.steal, h.armor, h.luck = 0, 0, 0, 0
 	h.mana, h.maxMana, h.gold, h.keys, h.bombs = 3, 4, 0, 0, 1
 	h.level, h.xp, h.relics, h.owned, h.has, h.sets, h.active = 1, 0, {}, {}, {}, {}, "bow"
-	self.arrows, self.bombs, self.placed, self.pending = {}, {}, {}, 0
+	self.arrows, self.bombs, self.placed, self.pending, self.levelQ = {}, {}, {}, 0, {}
 end
 
 -- Botín en el suelo, dentro de la sala
@@ -212,20 +212,31 @@ end
 
 -- Experiencia y subida de nivel: el juego se pausa hasta elegir 1 de 3 mejoras.
 function G:GainXp(n)
-	local h = self.hero
-	n = n * (self.xpRate or 1)
-	h.xp = h.xp + n
-	while h.xp >= E.XpNeed(h.level) do
-		h.xp = h.xp - E.XpNeed(h.level)
-		h.level = h.level + 1
-		self.pending = self.pending + 1
-		self:emit("level", h.level)
+	-- en equipo la experiencia es para todos los vivos; cada uno sube y elige por su cuenta
+	for _, h in ipairs(self.heroes) do
+		if not h.dead then
+			h.xp = h.xp + n * (h.xpRate or self.xpRate or 1)
+			while h.xp >= E.XpNeed(h.level) do
+				h.xp = h.xp - E.XpNeed(h.level)
+				h.level = h.level + 1
+				self:Pend(h)
+				self:emit("level", h.level, h.idx)
+			end
+		end
 	end
 	self:Offer()
 end
 
+-- Una mejora pendiente para h (en fila: se eligen de a una)
+function G:Pend(h)
+	self.pending = self.pending + 1
+	self.levelQ[#self.levelQ + 1] = h
+end
+
 function G:Offer()
 	if self.choice or self.pending <= 0 or self.over then return end
+	self.choiceHero = self.levelQ[1] or self.hero
+	self.choiceFor = self.choiceHero.idx or 1
 	local ids, seen = {}, {}
 	while #ids < 3 do
 		local i = self.rng(#E.UPGRADES)
@@ -237,12 +248,13 @@ end
 function G:Choose(n)
 	local i = self.choice and self.choice[n]
 	if not i then return false end
-	local u, h = E.UPGRADES[i], self.hero
+	local u, h = E.UPGRADES[i], self.choiceHero or self.hero
 	if self.rec then self.rec[#self.rec + 1] = { "c", n } end
 	E.AddStats(h, u.stats)
 	if u.refill then h.mana = h.maxMana end
 	self.choice = nil
 	self.pending = self.pending - 1
+	table.remove(self.levelQ, 1)
 	self:emit("upgrade", u.id)
 	self:Offer()
 	return true
@@ -302,8 +314,12 @@ end
 
 function G:OnClear(room)
 	local h = self.hero
-	h.mana = min(h.maxMana, h.mana + 1)
-	if h.has.clearHeal then h.hp = min(h.maxHp, h.hp + 1) end
+	for _, o in ipairs(self.heroes) do
+		if not o.dead then
+			o.mana = min(o.maxMana, o.mana + 1)
+			if o.has.clearHeal then o.hp = min(o.maxHp, o.hp + 1) end
+		end
+	end
 	if room.kind == "boss" then
 		self:Drop("chest", 7.5, 3.5, { relic = true })
 	elseif room.challenge then
@@ -342,7 +358,7 @@ function G:UseAltar(p)
 	if h.hp <= 2 then return end
 	h.hp = h.hp - 2
 	p.kind = "altarUsed"
-	self.pending = self.pending + 1
+	self:Pend(h)
 	self:emit("altar")
 	self:Offer()
 end

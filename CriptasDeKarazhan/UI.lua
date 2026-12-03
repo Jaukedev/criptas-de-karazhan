@@ -291,6 +291,11 @@ local function relicTip(self)
 	tip(self, r.name, rar.color, r.text, rar.name .. (set and (" · " .. set.name .. ": " .. set.text) or ""))
 end
 
+-- compañeros de expedición: arriba a la izquierda del tablero
+local teamText = board:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+teamText:SetPoint("TOPLEFT", 6, -6)
+teamText:SetJustifyH("LEFT")
+teamText:SetAlpha(0.85)
 local killsText = side:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 killsText:SetPoint("TOPLEFT", 4, -234)
 
@@ -594,6 +599,20 @@ function UI.Draw()
 		local body = sprite(race.id .. view .. step, h.x, y, size, h.fx == -1)
 		if h.vanish then body:SetAlpha(0.35); pool[used - 1]:SetAlpha(0.35) end
 	end
+	-- compañeros de expedición en esta misma sala: espectros con su nombre
+	if g.team then
+		for _, w in ipairs(ns.Party.Here(g.team)) do
+			local m = w.m
+			local race = ns.Meta.RACE[m.race] or ns.Meta.RACES[1]
+			local c = ns.Meta.CLASS[m.class] and ns.Meta.CLASS[m.class].color or ROBE
+			local y = m.y - 0.12 - ((race.size or 1) - 1) * 0.3
+			local robe = sprite("robeDown1", m.x, y, race.size or 1)
+			robe:SetVertexColor(c[1], c[2], c[3])
+			robe:SetAlpha(0.45)
+			sprite(race.id .. "Down1", m.x, y, race.size or 1):SetAlpha(0.45)
+			label("|cffccccff" .. w.name .. "|r", m.x, m.y - 0.9)
+		end
+	end
 	local sx, sy = g:SwordBox()
 	if sx then
 		if h.fx ~= 0 then sprite("swordR", sx, sy, 1, h.fx < 0, false, "OVERLAY")
@@ -640,11 +659,23 @@ function UI.Draw()
 		end
 		s:SetShown(id ~= nil)
 	end
-	if g.mode then
+	if g.team then
+		killsText:SetText(("Equipo · puntaje %d"):format(ns.Party.Score(g.team)))
+		local lines = {}
+		for _, m in ipairs(g.team.members) do
+			local t = g.team.mates[m.name]
+			if t then
+				lines[#lines + 1] = t.over and ("|cff808080%s · caído en el piso %d|r"):format(m.name, t.depth)
+					or ("%s · piso %d · %d/%d"):format(m.name, t.depth, t.hp, t.maxHp)
+			end
+		end
+		teamText:SetText(table.concat(lines, "\n"))
+	elseif g.mode then
 		killsText:SetText(("%s · puntaje %d"):format(ns.Rank.MODES[g.mode], ns.Rank.Score(g)))
 	else
 		killsText:SetText(("Derrotados %d · Récord: piso %d"):format(g.kills, math.max(ns.db and ns.db.best or 0, g.depth)))
 	end
+	teamText:SetShown(g.team ~= nil)
 	drawMap(g)
 
 	-- elegir mejora al subir de nivel
@@ -662,7 +693,8 @@ function UI.Draw()
 	msg:SetShown(g.over or paused or gamePaused)
 	cardTitle:SetShown(g.choice ~= nil and not paused)
 	if g.over then
-		msg:SetText(("Caíste en el piso %d\n|cffb48cff+%d de polvo arcano|r\n\n|cffffffffR para volver al campamento|r"):format(g.depth, lastDust or 0))
+		local team = g.team and ("\n|cffffd100Equipo: %d puntos%s|r"):format(ns.Party.Score(g.team), ns.Party.AllOver(g.team) and "" or " (siguen bajando)") or ""
+		msg:SetText(("Caíste en el piso %d\n|cffb48cff+%d de polvo arcano|r%s\n\n|cffffffffR para volver al campamento|r"):format(g.depth, lastDust or 0, team))
 	elseif paused then
 		msg:SetText("En combate: la cripta espera")
 	elseif gamePaused then
@@ -1116,6 +1148,86 @@ rankBtn:SetScript("OnClick", function()
 end)
 UI.rankPanel = rankPanel
 
+-- Expedición en equipo (Party.lua): todos bajan por la misma cripta y se ven como espectros
+local Party = ns.Party
+local teamPanel = CreateFrame("Frame", nil, menu, "BackdropTemplate")
+teamPanel:SetSize(300, 190)
+teamPanel:SetPoint("CENTER")
+teamPanel:SetFrameLevel(menu:GetFrameLevel() + 10)
+teamPanel:EnableMouse(true)
+if teamPanel.SetBackdrop then
+	teamPanel:SetBackdrop({
+		bgFile = "Interface\Tooltips\UI-Tooltip-Background", edgeFile = "Interface\Tooltips\UI-Tooltip-Border",
+		tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 },
+	})
+	teamPanel:SetBackdropColor(0.06, 0.04, 0.1, 0.98)
+end
+teamPanel:Hide()
+local teamTitle = text(teamPanel, "GameFontNormal", "TOP", 0, -10)
+local teamNote = text(teamPanel, "GameFontDisableSmall", "TOP", 0, -28)
+local teamRows = {}
+for i = 1, Party.MAX do teamRows[i] = text(teamPanel, "GameFontHighlightSmall", "TOPLEFT", 16, -48 - (i - 1) * 16) end
+local teamAct = CreateFrame("Button", nil, teamPanel, "UIPanelButtonTemplate")
+teamAct:SetSize(120, 22)
+teamAct:SetPoint("BOTTOMLEFT", 14, 10)
+local teamClose = CreateFrame("Button", nil, teamPanel, "UIPanelButtonTemplate")
+teamClose:SetSize(120, 22)
+teamClose:SetPoint("BOTTOMRIGHT", -14, 10)
+teamClose:SetText("Cerrar")
+teamClose:SetScript("OnClick", function() teamPanel:Hide() end)
+
+local function mine() local o = Meta.Options(db()); return o.race, o.class end
+local function who(m) return ("%s · %s %s"):format(m.name, Meta.RACE[m.race].name, Meta.CLASS[m.class].name) end
+
+function UI.RefreshParty()
+	for _, r in ipairs(teamRows) do r:SetText("") end
+	local act
+	if Party.lobby then
+		teamTitle:SetText("Tu expedición")
+		teamNote:SetText(#Party.lobby.list < 2 and "Esperando a tu grupo..." or "Todos bajan por la misma cripta")
+		for i, m in ipairs(Party.lobby.list) do teamRows[i]:SetText(who(m)) end
+		act = #Party.lobby.list >= 2 and { "Empezar", function() UI.StartTeam(Party.Start(math.random(1, 2147483000))) end }
+			or { "Cancelar", Party.Leave }
+	elseif Party.joined then
+		teamTitle:SetText("Expedición de " .. Party.joined)
+		teamNote:SetText("Esperando a que empiece...")
+		act = { "Salir", Party.Leave }
+	elseif Party.invite then
+		teamTitle:SetText(Party.invite .. " abrió una expedición")
+		teamNote:SetText("Bajan juntos por la misma cripta, sin desbloqueos")
+		act = { "Unirme", function() Party.Join(mine()) end }
+	else
+		teamTitle:SetText("Expedición en equipo")
+		teamNote:SetText(IsInGroup and IsInGroup() and "De 2 a 5 de tu grupo" or "Necesitas estar en un grupo")
+		act = { "Abrir", function() Party.Open(mine()) end }
+	end
+	teamAct:SetText(act[1])
+	teamAct:SetScript("OnClick", function() act[2](); UI.RefreshParty() end)
+	if Party.invite and not menu:IsShown() and not Party.session then say(Party.invite .. " abrió una expedición", 3) end
+end
+
+local teamBtn = CreateFrame("Button", nil, menu)
+teamBtn:SetSize(80, 16)
+teamBtn:SetPoint("TOPLEFT", 160, -10)
+teamBtn.text = text(teamBtn, "GameFontNormalSmall", "LEFT", 0, 0)
+teamBtn.text:SetText("Expedición")
+teamBtn:SetScript("OnClick", function()
+	optPanel:Hide()
+	rankPanel:Hide()
+	UI.RefreshParty()
+	teamPanel:SetShown(not teamPanel:IsShown())
+end)
+UI.teamPanel = teamPanel
+
+-- Empieza mi partida de la expedición
+function UI.StartTeam(s)
+	if not s then return end
+	teamPanel:Hide()
+	if not F:IsShown() and not InCombatLockdown() then F:Show() end
+	UI.NewGame(nil, s)
+	C.Say("expedición en marcha: " .. #s.members .. " bajando por la misma cripta.")
+end
+
 function refreshMenu()
 	local d = db()
 	if not Meta.ClassOpen(d, d.class) then d.class = d.realClass end
@@ -1169,16 +1281,18 @@ end
 
 -- Guardar la partida a medias (al cambiar de sala, al cerrar la ventana y al salir del juego)
 function UI.Save()
-	if ns.db and game and not game.over then ns.db.save = Meta.Snapshot(game) end
+	if ns.db and game and not game.over and not game.team then ns.db.save = Meta.Snapshot(game) end
 end
 
 -- mode: nil (partida libre), "day" o "week" (misma semilla para todos, sin desbloqueos, se graba)
-function UI.NewGame(mode)
+function UI.NewGame(mode, team)
 	menu:Hide()
 	side:Show()
 	gamePaused = false
 	local opts = ns.Meta.Options(ns.db or ns.Meta.Init({}))
-	if mode then
+	if team then
+		game = ns.Party.Game(team, opts.race, opts.class)
+	elseif mode then
 		local period = ns.Rank.Period(mode, serverTime())
 		game = E.New(ns.Rank.Seed(mode, period), ns.Rank.Options(opts.race, opts.class))
 		game.mode, game.period, game.rec = mode, period, {}
@@ -1223,7 +1337,10 @@ function UI.Press(key, down)
 	elseif a == "choose" then
 		if down and game then game:Choose(tonumber(key)) end
 	elseif a == "restart" then
-		if down and game and game.over then UI.ShowMenu() end
+		if down and game and game.over then
+			if game.team then ns.Party.Leave() end
+			UI.ShowMenu()
+		end
 	else
 		input[a] = down or nil
 		heldKey[a] = down and key or nil

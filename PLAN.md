@@ -92,22 +92,20 @@ Este documento tiene dos partes:
 - **Logros, bestiario** (enemigos vistos y derrotados) y **estadísticas**.
 - ✅ **Listo cuando**: después de 10 partidas siempre hay algo nuevo que desbloquear.
 
-### Fase 7: mazmorras en equipo (2 a 5 jugadores)
-- **Cómo se conecta**: por la mensajería oficial de addons, por el grupo o la banda, sin servidores. Es el mismo canal que usa Asedio.
-- **Modelo de red**, pensado para el límite de mensajes del juego (unos pocos por segundo, de 255 caracteres):
-  - Todos generan la **misma cripta con la misma semilla**: el mapa no se envía.
-  - **Cada jugador manda su propio héroe**: envía su posición unas 8 veces por segundo y los demás lo dibujan interpolado, de modo que se ve fluido.
-  - **El líder de grupo es el árbitro de los enemigos**: los simula él y envía sus posiciones comprimidas 5 veces por segundo. Los demás los dibujan interpolados.
-  - **Los golpes viajan como eventos cortos** («le pegué al enemigo 7 por 2»). El líder los aplica y confirma muertes, botín y puertas.
-  - **Las puertas y la escalera** se abren para todos cuando el líder confirma que la sala está limpia. Se cambia de sala cuando todos llegan a la puerta, o el líder arrastra al grupo tras unos segundos.
-  - Si el líder se desconecta, el siguiente del grupo toma el mando.
-- **Juego en equipo**:
-  - roles por clase: el tanque atrae a los enemigos, el sanador cura en área y el resto hace daño;
-  - **revivir** a un compañero caído quedándose a su lado;
-  - enemigos y jefes que **escalan** con el número de jugadores;
-  - botín individual, cada uno ve el suyo;
-  - marcas en el mapa para avisar.
-- ✅ **Listo cuando**: 3 jugadores bajan juntos 5 pisos sin desincronizarse y con 300 ms de latencia simulada en los tests.
+### Fase 7: expedición en equipo (2 a 5 jugadores) ✅
+- **Cambio de plan**: WoW deja **1 mensaje de addon por segundo por prefijo** (10 de reserva) en
+  todos los tipos de chat desde 10.2.7. El combate compartido en tiempo real necesita varios por
+  segundo, así que no entra. Repartirlo en varios prefijos sería saltarse el límite del servidor.
+- **Lo que hay**: expedición por el grupo o la banda, sin servidores.
+  - Alguien abre la sala desde el campamento; los demás reciben el aviso y se suman con su raza y clase.
+  - Todos bajan por la **misma cripta** (misma semilla), sin desbloqueos, cada uno en su partida.
+  - Cada uno cuenta cómo va **cada 2 s** (piso, sala, posición, vida, muertes). Si alguien baja de
+    piso o cae, se avisa antes, sin pasar de 1 por segundo.
+  - Los compañeros que están en tu misma sala se ven como **espectros** con su nombre.
+  - Arriba a la izquierda aparece cómo va cada uno.
+  - El **puntaje es del equipo**. La partida termina cuando caen todos.
+- El motor ya admite varios héroes en una misma partida (tests de experiencia, mejoras por turno,
+  caídos que vuelven al bajar). Queda para cuando haya otra vía de red.
 
 ### Fase 8: rankings
 - **Ranking de hermandad y del reino**, dentro del juego y sin nada externo:
