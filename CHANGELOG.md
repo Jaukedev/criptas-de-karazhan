@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.0.1
+- Arreglo: en WoW no cargaba la interfaz ("más de 60 upvalues" en UI.lua). Los tests ahora revisan
+  los límites del Lua de WoW (60 upvalues y 200 locales por función).
+
 ## 1.0.0
 - Guía rápida en el LEEME, `/karazhan rendimiento` para medir cada cuadro en el juego.
 - Test de rendimiento: unos 0,14 ms por paso del motor con 35 enemigos (meta: menos de 1 ms).

@@ -486,6 +486,63 @@ local function drawFx(g)
 	end
 end
 
+-- El panel lateral (aparte de UI.Draw: el Lua de WoW deja 60 upvalues por función)
+local function drawPanel(g, h)
+	depthText:SetText(("Piso %d"):format(g.depth))
+	biomeText:SetText(g:Biome().name)
+	for i = 1, #hearts > h.maxHp / 2 and #hearts or h.maxHp / 2 do
+		local tex = heart(i)
+		setSprite(tex, h.hp >= i * 2 and "heart" or h.hp == i * 2 - 1 and "heartHalf" or "heartEmpty")
+		tex:SetShown(i <= h.maxHp / 2)
+	end
+	res.coin:SetText(h.gold)
+	res.key:SetText(h.keys)
+	res.bomb:SetText(h.bombs)
+	manaFill:SetWidth(math.max(1, (SIDE - 4) * math.min(1, h.mana / h.maxMana)))
+	manaText:SetText(("Maná %d/%d"):format(h.mana, h.maxMana))
+	xpFill:SetWidth(math.max(1, (SIDE - 4) * h.xp / E.XpNeed(h.level)))
+	levelText:SetText(("Nivel %d  |cff999999%d/%d px|r"):format(h.level, floor(h.xp), E.XpNeed(h.level)))
+	if activeSlot.id ~= h.active then
+		activeSlot.id = h.active
+		local A = h.active and E.ACTIVES[h.active]
+		activeSlot.icon:SetTexture(A and ("Interface\\Icons\\" .. A.icon) or nil)
+		activeSlot.edge:SetColorTexture(1, 0.82, 0, A and 1 or 0)
+		activeSlot.show = A and function(self) tip(self, A.name .. " (Q)", "ffd100", A.text, ("Cuesta %d de maná"):format(A.cost)) end
+	end
+	activeCost:SetText(h.active and math.max(1, E.ACTIVES[h.active].cost - (h.has.cheapMana and 1 or 0)) or "")
+	for i = 1, math.max(#h.relics, #relicSlots) do
+		local id, s = h.relics[i], relicSlot(i)
+		if s.id ~= id then
+			s.id = id
+			if id then
+				local r = E.RELIC[id]
+				s.icon:SetTexture("Interface\\Icons\\" .. r.icon)
+				s.edge:SetColorTexture(hex(E.RARITY[r.rarity].color))
+				s.show = relicTip
+			end
+		end
+		s:SetShown(id ~= nil)
+	end
+	if g.team then
+		killsText:SetText(("Equipo · puntaje %d"):format(ns.Party.Score(g.team)))
+		local lines = {}
+		for _, m in ipairs(g.team.members) do
+			local t = g.team.mates[m.name]
+			if t then
+				lines[#lines + 1] = t.over and ("|cff808080%s · caído en el piso %d|r"):format(m.name, t.depth)
+					or ("%s · piso %d · %d/%d"):format(m.name, t.depth, t.hp, t.maxHp)
+			end
+		end
+		teamText:SetText(table.concat(lines, "\n"))
+	elseif g.mode then
+		killsText:SetText(("%s · puntaje %d"):format(ns.Rank.MODES[g.mode], ns.Rank.Score(g)))
+	else
+		killsText:SetText(("Derrotados %d · Récord: piso %d"):format(g.kills, math.max(ns.db and ns.db.best or 0, g.depth)))
+	end
+	teamText:SetShown(g.team ~= nil)
+	drawMap(g)
+ end
+
 function UI.Draw()
 	local g = game
 	if not g then return end
@@ -623,60 +680,7 @@ function UI.Draw()
 	for i = iconsUsed + 1, #icons do icons[i]:Hide() end
 	for i = labelsUsed + 1, #labels do labels[i]:Hide() end
 
-	-- panel
-	depthText:SetText(("Piso %d"):format(g.depth))
-	biomeText:SetText(g:Biome().name)
-	for i = 1, #hearts > h.maxHp / 2 and #hearts or h.maxHp / 2 do
-		local tex = heart(i)
-		setSprite(tex, h.hp >= i * 2 and "heart" or h.hp == i * 2 - 1 and "heartHalf" or "heartEmpty")
-		tex:SetShown(i <= h.maxHp / 2)
-	end
-	res.coin:SetText(h.gold)
-	res.key:SetText(h.keys)
-	res.bomb:SetText(h.bombs)
-	manaFill:SetWidth(math.max(1, (SIDE - 4) * math.min(1, h.mana / h.maxMana)))
-	manaText:SetText(("Maná %d/%d"):format(h.mana, h.maxMana))
-	xpFill:SetWidth(math.max(1, (SIDE - 4) * h.xp / E.XpNeed(h.level)))
-	levelText:SetText(("Nivel %d  |cff999999%d/%d px|r"):format(h.level, floor(h.xp), E.XpNeed(h.level)))
-	if activeSlot.id ~= h.active then
-		activeSlot.id = h.active
-		local A = h.active and E.ACTIVES[h.active]
-		activeSlot.icon:SetTexture(A and ("Interface\\Icons\\" .. A.icon) or nil)
-		activeSlot.edge:SetColorTexture(1, 0.82, 0, A and 1 or 0)
-		activeSlot.show = A and function(self) tip(self, A.name .. " (Q)", "ffd100", A.text, ("Cuesta %d de maná"):format(A.cost)) end
-	end
-	activeCost:SetText(h.active and math.max(1, E.ACTIVES[h.active].cost - (h.has.cheapMana and 1 or 0)) or "")
-	for i = 1, math.max(#h.relics, #relicSlots) do
-		local id, s = h.relics[i], relicSlot(i)
-		if s.id ~= id then
-			s.id = id
-			if id then
-				local r = E.RELIC[id]
-				s.icon:SetTexture("Interface\\Icons\\" .. r.icon)
-				s.edge:SetColorTexture(hex(E.RARITY[r.rarity].color))
-				s.show = relicTip
-			end
-		end
-		s:SetShown(id ~= nil)
-	end
-	if g.team then
-		killsText:SetText(("Equipo · puntaje %d"):format(ns.Party.Score(g.team)))
-		local lines = {}
-		for _, m in ipairs(g.team.members) do
-			local t = g.team.mates[m.name]
-			if t then
-				lines[#lines + 1] = t.over and ("|cff808080%s · caído en el piso %d|r"):format(m.name, t.depth)
-					or ("%s · piso %d · %d/%d"):format(m.name, t.depth, t.hp, t.maxHp)
-			end
-		end
-		teamText:SetText(table.concat(lines, "\n"))
-	elseif g.mode then
-		killsText:SetText(("%s · puntaje %d"):format(ns.Rank.MODES[g.mode], ns.Rank.Score(g)))
-	else
-		killsText:SetText(("Derrotados %d · Récord: piso %d"):format(g.kills, math.max(ns.db and ns.db.best or 0, g.depth)))
-	end
-	teamText:SetShown(g.team ~= nil)
-	drawMap(g)
+	drawPanel(g, h)
 
 	-- elegir mejora al subir de nivel
 	for i, c in ipairs(cards) do
