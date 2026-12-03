@@ -1,4 +1,4 @@
-// luatest carga los archivos de Cripta sin Fondo en Lua 5.1 (gopher-lua), en el orden
+// luatest carga los archivos de Criptas de Karazhan en Lua 5.1 (gopher-lua), en el orden
 // del TOC, con funciones de WoW simuladas, y corre tests.lua.
 //
 //	go run . <carpeta del addon> <tests.lua>
@@ -84,11 +84,11 @@ func main() {
 	defer L.Close()
 	must(L.DoString(stubs))
 	must(L.DoString(`ns = {}`))
-	for _, f := range tocFiles(filepath.Join(addon, "CriptaSinFondo.toc")) {
+	for _, f := range tocFiles(filepath.Join(addon, "CriptasDeKarazhan.toc")) {
 		fn, err := L.LoadFile(filepath.Join(addon, f))
 		must(err)
 		L.Push(fn)
-		L.Push(lua.LString("CriptaSinFondo"))
+		L.Push(lua.LString("CriptasDeKarazhan"))
 		L.Push(L.GetGlobal("ns"))
 		must(L.PCall(2, 0, nil))
 		fmt.Println("carga ok:", f)

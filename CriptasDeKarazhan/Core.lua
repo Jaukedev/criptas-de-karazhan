@@ -20,16 +20,17 @@ C.frame:SetScript("OnEvent", function(_, event, ...)
 end)
 C.On("ADDON_LOADED", function(name)
 	if name ~= ADDON then return end
-	CriptaSinFondoDB = CriptaSinFondoDB or {}
+	CriptasDeKarazhanDB = CriptasDeKarazhanDB or {}
 	for k, v in pairs(DEFAULTS) do
-		if CriptaSinFondoDB[k] == nil then CriptaSinFondoDB[k] = type(v) == "table" and {} or v end
+		if CriptasDeKarazhanDB[k] == nil then CriptasDeKarazhanDB[k] = type(v) == "table" and {} or v end
 	end
-	ns.db = CriptaSinFondoDB
+	ns.db = CriptasDeKarazhanDB
 end)
 
 function C.Say(msg)
-	DEFAULT_CHAT_FRAME:AddMessage("|cff7fd4a0Cripta sin Fondo:|r " .. msg)
+	DEFAULT_CHAT_FRAME:AddMessage("|cffb48cffCriptas de Karazhan:|r " .. msg)
 end
 
-SLASH_CRIPTASINFONDO1 = "/cripta"
-SlashCmdList.CRIPTASINFONDO = function() ns.UI.Toggle() end
+SLASH_CRIPTASDEKARAZHAN1 = "/karazhan"
+SLASH_CRIPTASDEKARAZHAN2 = "/criptas"
+SlashCmdList.CRIPTASDEKARAZHAN = function() ns.UI.Toggle() end

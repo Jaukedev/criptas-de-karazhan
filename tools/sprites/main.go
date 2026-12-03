@@ -1,0 +1,562 @@
+// sprites dibuja el píxel-art de Criptas de Karazhan desde texto (16×16 por sprite, una letra por
+// color), lo escala ×2 y lo junta en un atlas de 256×256 que WoW lee (Media/Atlas.tga), más
+// Sprites.lua con el índice de cada uno. Con un tercer argumento escribe una vista previa PNG.
+//
+//	go run . ../../CriptasDeKarazhan [vista.png]
+package main
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+const (
+	N     = 16 // píxeles de cada sprite en el texto
+	SCALE = 2  // en el atlas cada sprite mide 32×32: en el juego se dibuja 1:1, sin borrones
+	CELL  = N * SCALE
+	COLS  = 8
+	SIZE  = CELL * COLS
+)
+
+var palette = map[byte]color.RGBA{
+	'k': {20, 16, 26, 255}, // contorno
+	'1': {46, 40, 56, 255}, '2': {68, 60, 80, 255}, '3': {92, 84, 106, 255}, '4': {122, 114, 138, 255}, '5': {150, 142, 165, 255},
+	'f': {58, 52, 64, 255}, 'g': {72, 66, 78, 255}, 'h': {40, 36, 46, 255}, // suelo
+	'p': {98, 52, 150, 255}, 'q': {140, 90, 200, 255}, 'Q': {60, 30, 96, 255}, // túnica arcana
+	'c': {232, 190, 150, 255}, 'C': {190, 140, 105, 255}, // piel
+	'y': {232, 196, 74, 255}, 'Y': {170, 130, 40, 255}, // oro
+	'e': {200, 204, 215, 255}, 'E': {140, 146, 160, 255}, 'W': {250, 250, 245, 255}, // acero
+	'n': {100, 66, 40, 255}, 'N': {70, 44, 28, 255}, 'o': {140, 92, 50, 255}, 'O': {176, 120, 64, 255}, // cuero y madera
+	'i': {90, 90, 104, 255}, 'I': {130, 130, 146, 255}, // hierro
+	'G': {92, 184, 72, 255}, 'L': {168, 232, 128, 255}, 'D': {42, 110, 48, 255}, // limo
+	'u': {214, 206, 176, 255}, 'U': {160, 150, 120, 255}, // hueso
+	'r': {210, 40, 40, 255}, 'R': {255, 130, 120, 255}, 'm': {120, 20, 30, 255}, // rojo
+	'v': {60, 36, 70, 255}, 'V': {104, 70, 118, 255}, 'x': {150, 110, 160, 255}, // murciélago
+	'z': {12, 10, 16, 255}, // vacío
+}
+
+// ---- el arte ----------------------------------------------------------------------------------
+
+var floor1 = []string{
+	"gffffffhgffffffh",
+	"fffffffhfffffffh",
+	"fffffffhfffffffh",
+	"fffffffhfffffffh",
+	"fffffffhfffffffh",
+	"fffffffhfffffffh",
+	"fffffffhfffffffh",
+	"hhhhhhhhhhhhhhhh",
+	"fffhgffffffhgfff",
+	"fffhfffffffhffff",
+	"fffhfffffffhffff",
+	"fffhfffffffhffff",
+	"fffhfffffffhffff",
+	"fffhfffffffhffff",
+	"fffhfffffffhffff",
+	"hhhhhhhhhhhhhhhh",
+}
+
+var floor2 = []string{
+	"gffffffhgffffffh",
+	"fffffffhfffffffh",
+	"ffhffffhfffffffh",
+	"fffhfffhffffgffh",
+	"ffffhffhfffffffh",
+	"fffffffhfffffffh",
+	"fffffffhfffffffh",
+	"hhhhhhhhhhhhhhhh",
+	"fffhgffffffhgfff",
+	"fffhfffffffhffff",
+	"fffhffgffffhffff",
+	"fffhfffffffhhfff",
+	"fffhfffffffhfhff",
+	"fffhfffffffhffhf",
+	"fffhfffffffhffff",
+	"hhhhhhhhhhhhhhhh",
+}
+
+var wall = []string{
+	"4444444144444441",
+	"3333333133333331",
+	"2222222122222221",
+	"1111111111111111",
+	"4441444444414444",
+	"3331333333313333",
+	"2221222222212222",
+	"1111111111111111",
+	"4444444144444441",
+	"3333333133333331",
+	"2222222122222221",
+	"1111111111111111",
+	"4441444444414444",
+	"3331333333313333",
+	"2221222222212222",
+	"1111111111111111",
+}
+
+var pillar = []string{
+	"....kkkkkkkk....",
+	"...k55555554k...",
+	"...k44444443k...",
+	"....k333332k....",
+	"....k343322k....",
+	"....k343322k....",
+	"....k343322k....",
+	"....k343322k....",
+	"....k343322k....",
+	"....k343322k....",
+	"....k343322k....",
+	"....k343322k....",
+	"...k44444443k...",
+	"...k33333332k...",
+	"..k2222222222k..",
+	"..kkkkkkkkkkkk..",
+}
+
+var doorH = []string{
+	"4444444444444444",
+	"3kkkkkkkkkkkkkk3",
+	"3kooOoooOoooOok3",
+	"3kooOoooOoooOok3",
+	"3kiiiiiiiiiiiik3",
+	"3kooOoooOoooOok3",
+	"3kooOoooOoooOok3",
+	"3kooOooyyooOook3",
+	"3kooOooYYooOook3",
+	"3kooOoooOoooOok3",
+	"3kooOoooOoooOok3",
+	"3kiiiiiiiiiiiik3",
+	"3kooOoooOoooOok3",
+	"3kooOoooOoooOok3",
+	"3kkkkkkkkkkkkkk3",
+	"2222222222222222",
+}
+
+var openH = []string{
+	"4444444444444444",
+	"3kkkkkkkkkkkkkk3",
+	"3kzzzzzzzzzzzzk3",
+	"3kzzzzzzzzzzzzk3",
+	"3kzzzzzzzzzzzzk3",
+	"3kzzzzzzzzzzzzk3",
+	"3kzzzzzzzzzzzzk3",
+	"3kzzzzzzzzzzzzk3",
+	"3kzzzzzzzzzzzzk3",
+	"3kzzzzzzzzzzzzk3",
+	"3khhhhhhhhhhhhk3",
+	"3khhhhhhhhhhhhk3",
+	"3kffffffffffffk3",
+	"3kffffffffffffk3",
+	"3kgfffffffffffk3",
+	"2kffffffffffffk2",
+}
+
+var stairs = []string{
+	"kkkkkkkkkkkkkkkk",
+	"k44444444444444k",
+	"k43333333333332k",
+	"k43kkkkkkkkkk32k",
+	"k43k22222222k32k",
+	"k43k21111112k32k",
+	"k43k21kkkk12k32k",
+	"k43k21kzzk12k32k",
+	"k43k21kzzk12k32k",
+	"k43k21kkkk12k32k",
+	"k43k21111112k32k",
+	"k43k22222222k32k",
+	"k43kkkkkkkkkk32k",
+	"k43333333333332k",
+	"k44444444444444k",
+	"kkkkkkkkkkkkkkkk",
+}
+
+var heroDownBody = []string{
+	"................",
+	".....kkkkkk.....",
+	"....kQppppQk....",
+	"...kQpqqqqpQk...",
+	"...kpqccccqpk...",
+	"...kpckcckcpk...",
+	"...kpccccccpk...",
+	"....kpCccCpk....",
+	"...kQppyyppQk...",
+	"..kQpppyypppQk..",
+	"..kcQppppppQck..",
+	"..kkQppppppQkk..",
+	"...kQQppppQQk...",
+}
+
+var heroUpBody = []string{
+	"................",
+	".....kkkkkk.....",
+	"....kQppppQk....",
+	"...kQpqqqqpQk...",
+	"...kpqqqqqqpk...",
+	"...kpqqqqqqpk...",
+	"...kppqqqqppk...",
+	"....kQppppQk....",
+	"...kQppppppQk...",
+	"..kQppppppppQk..",
+	"..kcQppppppQck..",
+	"..kkQppppppQkk..",
+	"...kQQppppQQk...",
+}
+
+var legsA = []string{
+	"....kNNkkNNk....",
+	"....kNNk.kNNk...",
+	"....kkk...kkk...",
+}
+
+var legsB = []string{
+	"....kNNkkNNk....",
+	"...kNNk..kNNk...",
+	"...kkk....kkk...",
+}
+
+var heroSideBody = []string{
+	"................",
+	".....kkkkk......",
+	"....kQpppQk.....",
+	"...kQpqqqpQk....",
+	"...kpqqqcccck...",
+	"...kpqqckcck....",
+	"...kpqqccccck...",
+	"....kppkCCck....",
+	"....kQppyypk....",
+	"...kQpppypppkck.",
+	"...kQpppppppk...",
+	"...kQpppppppk...",
+	"....kQQppQQk....",
+}
+
+var sideLegsA = []string{
+	".....kNNNk......",
+	".....kNkNk......",
+	".....kk.kk......",
+}
+
+var sideLegsB = []string{
+	"....kNNkNNk.....",
+	"...kNk...kNk....",
+	"...kk.....kk....",
+}
+
+var slime1 = []string{
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+	"......kkkk......",
+	"....kkLLLGkk....",
+	"...kLLWLGGGGk...",
+	"..kLLGGGGGGGGk..",
+	"..kLGkGGGGkGGk..",
+	".kGGGkGGGGkGGGk.",
+	".kGGGGGGGGGGGGk.",
+	".kDGGGGGGGGGGDk.",
+	"..kDDDDDDDDDDk..",
+	"...kkkkkkkkkk...",
+}
+
+var slime2 = []string{
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+	".....kkkkkk.....",
+	"...kkLLWLGGkk...",
+	"..kLLGGGGGGGGk..",
+	".kLGGkGGGGkGGGk.",
+	"kGGGGkGGGGkGGGGk",
+	"kGGGGGGGGGGGGGGk",
+	"kDGGGGGGGGGGGGDk",
+	".kkkkkkkkkkkkkk.",
+}
+
+var skelBody = []string{
+	"................",
+	".....kkkkkk.....",
+	"....kuuuuuuk....",
+	"...kuuuuuuuuk...",
+	"...kurkuukruk...",
+	"...kuuuUUuuuk...",
+	"....kukukukk....",
+	".....kkkkkk.....",
+	"....kkukkukk....",
+	"...kuk.uu.kuk...",
+	"..kuk.kuuk.kuk..",
+	"..kk..kuuk..kk..",
+	"......kuuk......",
+}
+
+var skelLegsA = []string{
+	".....kukkuk.....",
+	".....kuk.kuk....",
+	".....kkk.kkk....",
+}
+
+var skelLegsB = []string{
+	".....kukkuk.....",
+	"....kuk...kuk...",
+	"....kkk...kkk...",
+}
+
+var bat1 = []string{
+	"................",
+	"................",
+	".kk..........kk.",
+	".kVk........kVk.",
+	".kVVk......kVVk.",
+	".kVxVk.kk.kVxVk.",
+	".kVxVVkvvkVVxVk.",
+	".kVVVvrvvrvVVVk.",
+	"..kVvvvvvvvvVk..",
+	"...kkvvvvvvkk...",
+	".....kvkkvk.....",
+	"......k..k......",
+	"................",
+	"................",
+	"................",
+	"................",
+}
+
+var bat2 = []string{
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+	"......kkkk......",
+	".....kvvvvk.....",
+	"...kkvrvvrvkk...",
+	".kkVVvvvvvvVVkk.",
+	"kVVxVVvvvvVVxVVk",
+	"kVxVVkvvvvkVVxVk",
+	"kVVVk.kvvk.kVVVk",
+	".kVk..kvvk..kVk.",
+	"..k...k..k...k..",
+	"................",
+	"................",
+}
+
+var sword = []string{
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+	"...k.kkkkkkkkk..",
+	"..kYkeeeeeeeeWk.",
+	".knykEEEEEEEEek.",
+	"..kYkkkkkkkkkk..",
+	"...k............",
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+}
+
+var heart = []string{
+	"................",
+	"..kkk......kkk..",
+	".kRRrk....krrrk.",
+	"kRWRrrk..krrrrrk",
+	"kRRrrrrkkrrrrrrk",
+	"krrrrrrrrrrrrrrk",
+	"krrrrrrrrrrrrrmk",
+	".krrrrrrrrrrrmk.",
+	"..krrrrrrrrrmk..",
+	"...krrrrrrrmk...",
+	"....krrrrrmk....",
+	".....krrrmk.....",
+	"......krmk......",
+	".......kk.......",
+	"................",
+	"................",
+}
+
+func join(parts ...[]string) []string {
+	var out []string
+	for _, p := range parts {
+		out = append(out, p...)
+	}
+	return out
+}
+
+func transpose(s []string) []string {
+	out := make([]string, N)
+	for y := 0; y < N; y++ {
+		b := make([]byte, N)
+		for x := 0; x < N; x++ {
+			b[x] = s[x][y]
+		}
+		out[y] = string(b)
+	}
+	return out
+}
+
+// recolor cambia los rojos por gris; con half, solo la mitad derecha (medio corazón)
+func recolor(s []string, half bool) []string {
+	out := make([]string, N)
+	for y, row := range s {
+		b := []byte(row)
+		for x := range b {
+			if half && x < N/2 {
+				continue
+			}
+			switch b[x] {
+			case 'r', 'R', 'W':
+				b[x] = '2'
+			case 'm':
+				b[x] = '1'
+			}
+		}
+		out[y] = string(b)
+	}
+	return out
+}
+
+type sprite struct {
+	name string
+	art  []string
+}
+
+func sprites() []sprite {
+	return []sprite{
+		{"floor1", floor1}, {"floor2", floor2}, {"wall", wall}, {"pillar", pillar},
+		{"doorH", doorH}, {"doorV", transpose(doorH)}, {"openH", openH}, {"openV", transpose(openH)},
+		{"stairs", stairs},
+		{"heroDown1", join(heroDownBody, legsA)}, {"heroDown2", join(heroDownBody, legsB)},
+		{"heroUp1", join(heroUpBody, legsA)}, {"heroUp2", join(heroUpBody, legsB)},
+		{"heroSide1", join(heroSideBody, sideLegsA)}, {"heroSide2", join(heroSideBody, sideLegsB)},
+		{"slime1", slime1}, {"slime2", slime2},
+		{"skel1", join(skelBody, skelLegsA)}, {"skel2", join(skelBody, skelLegsB)},
+		{"bat1", bat1}, {"bat2", bat2},
+		{"swordR", sword}, {"swordD", transpose(sword)},
+		{"heart", heart}, {"heartHalf", recolor(heart, true)}, {"heartEmpty", recolor(heart, false)},
+	}
+}
+
+func check(sp sprite) {
+	if len(sp.art) != N {
+		panic(fmt.Sprintf("%s: %d filas, deben ser %d", sp.name, len(sp.art), N))
+	}
+	for y, row := range sp.art {
+		if len(row) != N {
+			panic(fmt.Sprintf("%s fila %d: %d columnas, deben ser %d: %q", sp.name, y, len(row), N, row))
+		}
+		for x := 0; x < N; x++ {
+			if _, ok := palette[row[x]]; !ok && row[x] != '.' {
+				panic(fmt.Sprintf("%s fila %d col %d: color %q sin paleta", sp.name, y, x, row[x]))
+			}
+		}
+	}
+}
+
+func main() {
+	if len(os.Args) < 2 {
+		fmt.Println("uso: sprites <carpeta del addon> [vista.png]")
+		os.Exit(2)
+	}
+	addon := os.Args[1]
+	img := image.NewRGBA(image.Rect(0, 0, SIZE, SIZE))
+	list := sprites()
+	if len(list) > COLS*COLS {
+		panic("el atlas está lleno")
+	}
+	var lua strings.Builder
+	lua.WriteString("-- Generado por tools/sprites. No editar: cambia el arte allá y vuelve a correrlo.\n")
+	lua.WriteString("local _, ns = ...\nns = ns or {}\n")
+	fmt.Fprintf(&lua, "ns.ATLAS = { file = \"Interface\\\\AddOns\\\\CriptasDeKarazhan\\\\Media\\\\Atlas\", cols = %d, size = %d, cell = %d }\n", COLS, SIZE, CELL)
+	lua.WriteString("ns.SPRITES = {\n")
+	for i, sp := range list {
+		check(sp)
+		cx, cy := (i%COLS)*CELL, (i/COLS)*CELL
+		for y := 0; y < N; y++ {
+			for x := 0; x < N; x++ {
+				c, ok := palette[sp.art[y][x]]
+				if !ok {
+					continue
+				}
+				for dy := 0; dy < SCALE; dy++ {
+					for dx := 0; dx < SCALE; dx++ {
+						img.SetRGBA(cx+x*SCALE+dx, cy+y*SCALE+dy, c)
+					}
+				}
+			}
+		}
+		fmt.Fprintf(&lua, "\t%s = %d,\n", sp.name, i)
+	}
+	lua.WriteString("}\n")
+	media := filepath.Join(addon, "Media")
+	must(os.MkdirAll(media, 0o755))
+	must(os.WriteFile(filepath.Join(media, "Atlas.tga"), tga(img), 0o644))
+	must(os.WriteFile(filepath.Join(addon, "Sprites.lua"), []byte(lua.String()), 0o644))
+	fmt.Printf("%d sprites en Media/Atlas.tga\n", len(list))
+	if len(os.Args) > 2 {
+		must(preview(img, os.Args[2]))
+	}
+}
+
+// TGA sin comprimir, 32 bits, origen arriba a la izquierda.
+func tga(img *image.RGBA) []byte {
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	out := make([]byte, 18, 18+w*h*4)
+	out[2] = 2
+	out[12], out[13] = byte(w), byte(w>>8)
+	out[14], out[15] = byte(h), byte(h>>8)
+	out[16] = 32
+	out[17] = 0x28
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			c := img.RGBAAt(x, y)
+			out = append(out, c.B, c.G, c.R, c.A)
+		}
+	}
+	return out
+}
+
+func preview(img *image.RGBA, path string) error {
+	const z = 3
+	b := img.Bounds()
+	out := image.NewRGBA(image.Rect(0, 0, b.Dx()*z, b.Dy()*z))
+	for y := 0; y < b.Dy()*z; y++ {
+		for x := 0; x < b.Dx()*z; x++ {
+			c := img.RGBAAt(x/z, y/z)
+			if c.A == 0 {
+				c = color.RGBA{36, 30, 44, 255}
+				if (x/(CELL*z)+y/(CELL*z))%2 == 0 {
+					c = color.RGBA{44, 38, 54, 255}
+				}
+			}
+			out.SetRGBA(x, y, c)
+		}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return png.Encode(f, out)
+}
+
+func must(err error) {
+	if err != nil {
+		fmt.Println("FALLA:", err)
+		os.Exit(1)
+	}
+}
