@@ -14,7 +14,8 @@ local floor = math.floor
 
 local F = CreateFrame("Frame", "CriptasDeKarazhanFrame", UIParent, "BackdropTemplate")
 UI.frame = F
-F:SetSize(PAD + E.W * TS + 12 + SIDE + PAD, E.H * TS + PAD * 2 + 30)
+local FOOT = 18 -- línea de ayuda abajo
+F:SetSize(PAD + E.W * TS + 12 + SIDE + PAD, E.H * TS + PAD * 2 + 30 + FOOT)
 if F.SetBackdrop then
 	F:SetBackdrop({
 		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
@@ -47,11 +48,11 @@ if UISpecialFrames then table.insert(UISpecialFrames, "CriptasDeKarazhanFrame") 
 
 local board = CreateFrame("Frame", nil, F)
 board:SetSize(E.W * TS, E.H * TS)
-board:SetPoint("BOTTOMLEFT", PAD, PAD)
+board:SetPoint("BOTTOMLEFT", PAD, PAD + FOOT)
 UI.board = board
 local function placeBoard(dx, dy)
 	board:ClearAllPoints()
-	board:SetPoint("BOTTOMLEFT", PAD + (dx or 0), PAD + (dy or 0))
+	board:SetPoint("BOTTOMLEFT", PAD + (dx or 0), PAD + FOOT + (dy or 0))
 end
 
 -- Sprites del atlas --------------------------------------------------------------------------
@@ -108,6 +109,7 @@ local function drawTiles(g)
 				local open = room.cleared
 				if dir == "N" or dir == "S" then setSprite(t.base, open and "openH" or "doorH", false, dir == "S")
 				else setSprite(t.base, open and "openV" or "doorV", dir == "E", false) end
+			elseif c == "C" then setSprite(t.base, "wallCracked")
 			elseif c == ">" then setSprite(t.base, "stairs")
 			elseif c == "~" then setSprite(t.base, "water", (tx + ty) % 2 == 0)
 			else
@@ -209,30 +211,101 @@ local hearts = {}
 local function heart(i)
 	if not hearts[i] then
 		local t = side:CreateTexture(nil, "ARTWORK")
-		t:SetSize(24, 24)
-		t:SetPoint("TOPLEFT", 2 + ((i - 1) % 5) * 26, -30 - floor((i - 1) / 5) * 26)
+		t:SetSize(22, 22)
+		t:SetPoint("TOPLEFT", 2 + ((i - 1) % 6) * 23, -26 - floor((i - 1) / 6) * 23)
 		hearts[i] = t
 	end
 	return hearts[i]
 end
-local killsText = side:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-killsText:SetPoint("TOPLEFT", 4, -92)
-local bestText = side:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-bestText:SetPoint("TOPLEFT", 4, -110)
 
-local MAP_CELL, MAP_GAP = 14, 3
+-- oro, llaves y bombas
+local res = {}
+for i, name in ipairs({ "coin", "key", "bomb" }) do
+	local t = side:CreateTexture(nil, "ARTWORK")
+	t:SetSize(18, 18)
+	t:SetPoint("TOPLEFT", (i - 1) * 50, -96)
+	setSprite(t, name)
+	local s = side:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	s:SetPoint("LEFT", t, "RIGHT", 1, 0)
+	res[name] = s
+end
+
+-- barras de maná y de experiencia
+local function sideBar(y, h, r, g, b)
+	local bg = side:CreateTexture(nil, "ARTWORK")
+	bg:SetColorTexture(0, 0, 0, 0.5)
+	bg:SetSize(SIDE - 4, h)
+	bg:SetPoint("TOPLEFT", 2, y)
+	local fill = side:CreateTexture(nil, "OVERLAY")
+	fill:SetColorTexture(r, g, b, 1)
+	fill:SetPoint("TOPLEFT", bg, "TOPLEFT", 0, 0)
+	fill:SetHeight(h)
+	return fill
+end
+local manaFill = sideBar(-118, 10, 0.25, 0.5, 1)
+local manaText = side:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+manaText:SetPoint("TOP", side, "TOPLEFT", SIDE / 2, -117)
+local xpFill = sideBar(-132, 5, 0.85, 0.7, 0.2)
+local levelText = side:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+levelText:SetPoint("TOPLEFT", 4, -139)
+
+-- objeto activo y reliquias, con descripción al pasar el ratón
+local function tip(owner, title, color, text, extra)
+	if not GameTooltip then return end
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetText(("|cff%s%s|r"):format(color or "ffffff", title))
+	GameTooltip:AddLine(text, 1, 1, 1, true)
+	if extra then GameTooltip:AddLine(extra, 0.6, 0.6, 0.6, true) end
+	GameTooltip:Show()
+end
+local function hideTip() if GameTooltip then GameTooltip:Hide() end end
+local function slot(size, x, y)
+	local b = CreateFrame("Frame", nil, side)
+	b:SetSize(size, size)
+	b:SetPoint("TOPLEFT", x, y)
+	b:EnableMouse(true)
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetAllPoints()
+	b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	b.edge = b:CreateTexture(nil, "BACKGROUND")
+	b.edge:SetPoint("TOPLEFT", -1, 1)
+	b.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+	b:SetScript("OnEnter", function(self) if self.show then self.show(self) end end)
+	b:SetScript("OnLeave", hideTip)
+	return b
+end
+local activeSlot = slot(30, 2, -156)
+local activeCost = side:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+activeCost:SetPoint("BOTTOMRIGHT", activeSlot, "BOTTOMRIGHT", 0, 1)
+local relicSlots = {}
+local function relicSlot(i)
+	if not relicSlots[i] then
+		relicSlots[i] = slot(17, 37 + ((i - 1) % 6) * 19, -156 - floor((i - 1) / 6) * 19)
+	end
+	return relicSlots[i]
+end
+local function relicTip(self)
+	local r = E.RELIC[self.id]
+	local rar = E.RARITY[r.rarity]
+	local set = r.set and E.SETS[r.set]
+	tip(self, r.name, rar.color, r.text, rar.name .. (set and (" · " .. set.name .. ": " .. set.text) or ""))
+end
+
+local killsText = side:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+killsText:SetPoint("TOPLEFT", 4, -234)
+
+local MAP_CELL, MAP_GAP, MAP_H = 14, 3, 100
 local mapBox = CreateFrame("Frame", nil, side)
-mapBox:SetSize(SIDE, 130)
-mapBox:SetPoint("TOPLEFT", 0, -132)
+mapBox:SetSize(SIDE, MAP_H)
+mapBox:SetPoint("BOTTOMLEFT", 0, 0)
 local mapBg = mapBox:CreateTexture(nil, "BACKGROUND")
 mapBg:SetAllPoints()
 mapBg:SetColorTexture(0, 0, 0, 0.35)
 local mapCells = {}
-local help = side:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-help:SetPoint("BOTTOMLEFT", 4, 4)
-help:SetWidth(SIDE - 8)
-help:SetJustifyH("LEFT")
-help:SetText("WASD o flechas: moverte\nEspacio o J: espada\nLimpia cada sala para abrir sus puertas. El jefe guarda la escalera.\nEsc: cerrar (la partida espera)")
+local MAP_COLOR = { treasure = { 0.95, 0.8, 0.2 }, shop = { 0.3, 0.8, 0.35 }, shrine = { 0.4, 0.75, 1 }, secret = { 0.8, 0.4, 1 } }
+local help = F:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+help:SetPoint("BOTTOMLEFT", PAD, PAD - 2)
+help:SetText("WASD mover · Espacio espada · Q objeto · E bomba · 1/2/3 elegir mejora · Esc cerrar (la partida espera)")
 
 local function drawMap(g)
 	local n = 0
@@ -247,8 +320,10 @@ local function drawMap(g)
 				if o and o.visited then known = true end
 			end
 		end
+		if g.hero.has.map then known = true end
+		if r.kind == "secret" and not (r.visited or r.found or g.hero.has.seer) then known = false end
 		local px, py = (r.x - cx) * (MAP_CELL + MAP_GAP), (r.y - cy) * (MAP_CELL + MAP_GAP)
-		if known and math.abs(px) < SIDE / 2 - MAP_CELL and math.abs(py) < 65 - MAP_CELL / 2 then
+		if known and math.abs(px) < SIDE / 2 - MAP_CELL and math.abs(py) < MAP_H / 2 - MAP_CELL / 2 then
 			n = n + 1
 			local t = mapCells[n]
 			if not t then
@@ -260,6 +335,8 @@ local function drawMap(g)
 			t:SetPoint("CENTER", mapBox, "CENTER", px, -py)
 			if r == g.room then t:SetColorTexture(1, 0.82, 0.3)
 			elseif r.kind == "boss" then t:SetColorTexture(0.6, 0.25, 0.85)
+			elseif MAP_COLOR[r.kind] then local c = MAP_COLOR[r.kind]; t:SetColorTexture(c[1], c[2], c[3])
+			elseif r.challenge and not r.cleared then t:SetColorTexture(0.9, 0.45, 0.1)
 			elseif r.cleared then t:SetColorTexture(0.55, 0.52, 0.6)
 			elseif r.visited then t:SetColorTexture(0.75, 0.2, 0.2)
 			else t:SetColorTexture(0.22, 0.2, 0.26) end
@@ -273,7 +350,7 @@ end
 
 local game, tiledFor, tiledCleared
 local input = {}
-local attackQueued = false
+local queued = {} -- teclas de un toque (espada, objeto, bomba) hasta el próximo paso
 local fade, shake, bannerFor = 0, 0, 0
 
 -- Cómo se ve cada enemigo: sprite, tamaño (en baldosas), tono, y si mira hacia el héroe
@@ -290,6 +367,73 @@ local LOOK = {
 local ELITE_TINT = { fast = { 0.5, 1, 0.5 }, armored = { 0.6, 0.7, 1 }, vampiric = { 1, 0.35, 0.35 }, explosive = { 1, 0.7, 0.2 } }
 local SHOT_TINT = { arrow = { 1, 0.85, 0.5 }, arcane = { 0.9, 0.6, 1 } }
 
+local function hex(c) return tonumber(c:sub(1, 2), 16) / 255, tonumber(c:sub(3, 4), 16) / 255, tonumber(c:sub(5, 6), 16) / 255 end
+local function near(h, p) return (h.x - p.x) ^ 2 + (h.y - p.y) ^ 2 < 4 end
+
+-- iconos del juego (reliquias en el suelo) y textos (precios, nombres), también reusados
+local icons, labels = {}, {}
+local iconsUsed, labelsUsed = 0, 0
+local function icon(path, x, y, size)
+	iconsUsed = iconsUsed + 1
+	local t = icons[iconsUsed]
+	if not t then
+		t = board:CreateTexture(nil, "ARTWORK")
+		t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		icons[iconsUsed] = t
+	end
+	t:SetTexture("Interface\\Icons\\" .. path)
+	t:ClearAllPoints()
+	t:SetPoint("TOPLEFT", (x - size / 2) * TS, -(y - size / 2) * TS)
+	t:SetSize(size * TS, size * TS)
+	t:Show()
+end
+local function label(text, x, y)
+	labelsUsed = labelsUsed + 1
+	local s = labels[labelsUsed]
+	if not s then
+		s = board:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		labels[labelsUsed] = s
+	end
+	s:ClearAllPoints()
+	s:SetPoint("TOP", board, "TOPLEFT", x * TS, -y * TS)
+	s:SetText(text)
+	s:Show()
+end
+
+-- cartas para elegir mejora (teclas 1, 2, 3 o clic)
+local cardTitle = board:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+cardTitle:SetPoint("TOP", 0, -48)
+cardTitle:SetText("¡Subes de nivel! Elige una mejora")
+local cards = {}
+for i = 1, 3 do
+	local c = CreateFrame("Button", nil, board, "BackdropTemplate")
+	c:SetSize(140, 150)
+	c:SetPoint("CENTER", (i - 2) * 152, -12)
+	c:SetFrameLevel(board:GetFrameLevel() + 10)
+	if c.SetBackdrop then
+		c:SetBackdrop({
+			bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+			tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 },
+		})
+		c:SetBackdropColor(0.08, 0.05, 0.12, 0.95)
+		c:SetBackdropBorderColor(1, 0.82, 0)
+	end
+	c.icon = c:CreateTexture(nil, "ARTWORK")
+	c.icon:SetSize(40, 40)
+	c.icon:SetPoint("TOP", 0, -14)
+	c.name = c:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	c.name:SetPoint("TOP", c.icon, "BOTTOM", 0, -8)
+	c.text = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	c.text:SetPoint("TOP", c.name, "BOTTOM", 0, -6)
+	c.text:SetWidth(124)
+	local key = c:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+	key:SetPoint("BOTTOM", 0, 10)
+	key:SetText(("[%d]"):format(i))
+	c:SetScript("OnClick", function() if game then game:Choose(i) end end)
+	c:Hide()
+	cards[i] = c
+end
+
 function UI.Draw()
 	local g = game
 	if not g then return end
@@ -305,8 +449,36 @@ function UI.Draw()
 		tex:SetVertexColor(1, 0.25, 0.25)
 		tex:SetAlpha(0.35 + 0.65 * (1 - m.t / m.total))
 	end
+	iconsUsed, labelsUsed = 0, 0
 	for _, p in ipairs(g.room.pickups) do
-		sprite("heart", p.x, p.y - 0.08 * math.sin(t * 5), 0.6)
+		local k, bob = p.kind, 0.08 * math.sin(t * 5 + p.x)
+		if k == "chest" then
+			sprite(p.lock == "locked" and "chestLocked" or p.lock == "cursed" and "chestCursed" or "chest", p.x, p.y, 1)
+		elseif k == "chestOpen" then sprite("chestOpen", p.x, p.y, 1)
+		elseif k == "altar" or k == "altarUsed" then
+			local tex = sprite("altar", p.x, p.y, 1.1)
+			if k == "altarUsed" then tex:SetVertexColor(0.45, 0.45, 0.5) end
+			if k == "altar" and near(h, p) then label("|cff80c0ffSantuario|r: da 1 corazón, recibe una mejora", p.x, p.y + 0.9) end
+		elseif k == "relic" or k == "active" then
+			local item = k == "relic" and E.RELIC[p.id] or E.ACTIVES[p.id]
+			local color = k == "relic" and E.RARITY[item.rarity].color or "ffd100"
+			sprite("altar", p.x, p.y + 0.35, 0.9, false, false, "BORDER")
+			local glow = sprite("orb", p.x, p.y - 0.3 + bob, 1.2, false, false, "BORDER")
+			glow:SetVertexColor(hex(color))
+			glow:SetAlpha(0.55)
+			icon(item.icon, p.x, p.y - 0.3 + bob, 0.62)
+			if near(h, p) and not p.price then label(("|cff%s%s|r\n%s"):format(color, item.name, item.text), p.x, p.y + 1.05) end
+		else
+			sprite(k, p.x, p.y + bob, k == "coin" and 0.5 or 0.6)
+		end
+		if p.price then
+			local price = g:Price(p)
+			label(("%s%d oro|r"):format(h.gold >= price and "|cffffd100" or "|cffff5050", price), p.x, p.y + 0.75)
+		end
+	end
+	for _, b in ipairs(g.bombs) do
+		local tex = sprite("bomb", b.x, b.y, 0.8)
+		if b.t < 0.6 and floor(t * 14) % 2 == 0 then tex:SetVertexColor(1, 0.4, 0.4) end
 	end
 	local boss
 	for _, e in ipairs(g.room.enemies) do
@@ -330,6 +502,7 @@ function UI.Draw()
 		if e.tele and floor(t * 16) % 2 == 0 then tex:SetVertexColor(1, 1, 1); tex:SetAlpha(1) end
 		if e.state == "dizzy" then tex:SetAlpha(0.6 + 0.4 * math.sin(t * 20)) end
 		if e.stun > 0 then tex:SetVertexColor(1, 0.45, 0.45) end
+		if e.frozen then tex:SetVertexColor(0.5, 0.8, 1) end
 		if e.boss then boss = boss or e
 		elseif e.hp < e.maxHp then
 			local w = e.half * 2
@@ -341,6 +514,15 @@ function UI.Draw()
 		local tex = sprite("orb", s.x, s.y, 0.7, false, false, "OVERLAY")
 		local c = SHOT_TINT[s.tint] or SHOT_TINT.arcane
 		tex:SetVertexColor(c[1], c[2], c[3])
+	end
+	for _, a in ipairs(g.arrows) do
+		local tex = sprite("orb", a.x, a.y, a.tint == "beam" and 0.8 or 0.55, false, false, "OVERLAY")
+		if a.tint == "beam" then tex:SetVertexColor(1, 1, 0.75) else tex:SetVertexColor(0.6, 1, 0.5) end
+	end
+	if h.shield then
+		local aura = sprite("orb", h.x, h.y - 0.1, 1.6, false, false, "BORDER")
+		aura:SetVertexColor(1, 0.9, 0.4)
+		aura:SetAlpha(0.4 + 0.2 * math.sin(t * 8))
 	end
 	-- barra del jefe (si hay dos, la suma)
 	if boss then
@@ -364,22 +546,62 @@ function UI.Draw()
 		else sprite("swordD", sx, sy, 1, false, h.fy < 0, "OVERLAY") end
 	end
 	for i = used + 1, #pool do pool[i]:Hide() end
+	for i = iconsUsed + 1, #icons do icons[i]:Hide() end
+	for i = labelsUsed + 1, #labels do labels[i]:Hide() end
 
 	-- panel
 	depthText:SetText(("Piso %d"):format(g.depth))
 	biomeText:SetText(g:Biome().name)
-	for i = 1, h.maxHp / 2 do
+	for i = 1, #hearts > h.maxHp / 2 and #hearts or h.maxHp / 2 do
 		local tex = heart(i)
 		setSprite(tex, h.hp >= i * 2 and "heart" or h.hp == i * 2 - 1 and "heartHalf" or "heartEmpty")
-		tex:Show()
+		tex:SetShown(i <= h.maxHp / 2)
 	end
-	killsText:SetText(("Derrotados: %d"):format(g.kills))
-	bestText:SetText(("Récord: piso %d"):format(math.max(ns.db and ns.db.best or 0, g.depth)))
+	res.coin:SetText(h.gold)
+	res.key:SetText(h.keys)
+	res.bomb:SetText(h.bombs)
+	manaFill:SetWidth(math.max(1, (SIDE - 4) * math.min(1, h.mana / h.maxMana)))
+	manaText:SetText(("Maná %d/%d"):format(h.mana, h.maxMana))
+	xpFill:SetWidth(math.max(1, (SIDE - 4) * h.xp / E.XpNeed(h.level)))
+	levelText:SetText(("Nivel %d  |cff999999%d/%d px|r"):format(h.level, h.xp, E.XpNeed(h.level)))
+	if activeSlot.id ~= h.active then
+		activeSlot.id = h.active
+		local A = h.active and E.ACTIVES[h.active]
+		activeSlot.icon:SetTexture(A and ("Interface\\Icons\\" .. A.icon) or nil)
+		activeSlot.edge:SetColorTexture(1, 0.82, 0, A and 1 or 0)
+		activeSlot.show = A and function(self) tip(self, A.name .. " (Q)", "ffd100", A.text, ("Cuesta %d de maná"):format(A.cost)) end
+	end
+	activeCost:SetText(h.active and math.max(1, E.ACTIVES[h.active].cost - (h.has.cheapMana and 1 or 0)) or "")
+	for i = 1, math.max(#h.relics, #relicSlots) do
+		local id, s = h.relics[i], relicSlot(i)
+		if s.id ~= id then
+			s.id = id
+			if id then
+				local r = E.RELIC[id]
+				s.icon:SetTexture("Interface\\Icons\\" .. r.icon)
+				s.edge:SetColorTexture(hex(E.RARITY[r.rarity].color))
+				s.show = relicTip
+			end
+		end
+		s:SetShown(id ~= nil)
+	end
+	killsText:SetText(("Derrotados %d · Récord: piso %d"):format(g.kills, math.max(ns.db and ns.db.best or 0, g.depth)))
 	drawMap(g)
 
+	-- elegir mejora al subir de nivel
+	for i, c in ipairs(cards) do
+		local u = g.choice and E.UPGRADES[g.choice[i]]
+		if u then
+			c.icon:SetTexture("Interface\\Icons\\" .. u.icon)
+			c.name:SetText(u.name)
+			c.text:SetText(u.text)
+		end
+		c:SetShown(u ~= nil)
+	end
 	local paused = InCombatLockdown()
-	shade:SetShown(g.over or paused)
+	shade:SetShown(g.over or paused or g.choice ~= nil)
 	msg:SetShown(g.over or paused)
+	cardTitle:SetShown(g.choice ~= nil and not paused)
 	if g.over then
 		msg:SetText(("Caíste en el piso %d\n\n|cffffffffR para volver a bajar|r"):format(g.depth))
 	elseif paused then
@@ -404,6 +626,15 @@ local function onEvent(ev)
 	elseif name == "hurt" then shake = 0.15
 	elseif name == "clear" then if game.room.kind ~= "start" then say("¡Sala despejada!", 1.2) end
 	elseif name == "stairs" then say("La escalera se abre", 2)
+	elseif name == "relic" then
+		local r = E.RELIC[ev[2]]
+		say(("|cff%s%s|r"):format(E.RARITY[r.rarity].color, r.name), 2)
+	elseif name == "set" then say(("Conjunto completo\n|cff1eff00%s|r"):format(ev[2]), 2.5)
+	elseif name == "secret" then tiledFor = nil; say("¡Un pasaje secreto!", 1.8)
+	elseif name == "phoenix" then say("|cffff8000La Pluma de Fénix arde: revives|r", 2.2)
+	elseif name == "challenge" then say("|cffff9020Sala de desafío|r", 1.5)
+	elseif name == "chest" and ev[2] == "cursed" then say("|cffa335eeCofre maldito|r", 1.2)
+	elseif name == "pickup" and ev[2].kind == "active" then say(("|cffffd100%s|r (Q)"):format(E.ACTIVES[ev[2].id].name), 2)
 	elseif name == "dead" and ns.db then
 		ns.db.runs = ns.db.runs + 1
 		if game.depth > ns.db.best then ns.db.best = game.depth end
@@ -413,7 +644,7 @@ end
 function UI.NewGame()
 	game = E.New(math.random(1, 2147483000))
 	UI.game = game
-	attackQueued = false
+	wipe(queued)
 	tiledFor = nil
 	for _, ev in ipairs(game:Events()) do onEvent(ev) end
 	UI.Draw()
@@ -423,7 +654,8 @@ end
 -- combate, como Asedio. Se sueltan al cerrar y antes del combate.
 local KEYS = {
 	W = "up", UP = "up", S = "down", DOWN = "down", A = "left", LEFT = "left", D = "right", RIGHT = "right",
-	SPACE = "attack", J = "attack", R = "restart",
+	SPACE = "attack", J = "attack", R = "restart", Q = "active", E = "bomb",
+	["1"] = "choose", ["2"] = "choose", ["3"] = "choose",
 }
 local keyBtn = CreateFrame("Button", "CriptasDeKarazhanKeys", UIParent)
 keyBtn:RegisterForClicks("AnyDown", "AnyUp")
@@ -434,8 +666,10 @@ function UI.Press(key, down)
 	if key == "ESCAPE" then if down then F:Hide() end return end
 	local a = KEYS[key]
 	if not a then return end
-	if a == "attack" then
-		if down then attackQueued = true end
+	if a == "attack" or a == "active" or a == "bomb" then
+		if down then queued[a] = true end
+	elseif a == "choose" then
+		if down and game then game:Choose(tonumber(key)) end
 	elseif a == "restart" then
 		if down and game and game.over then UI.NewGame() end
 	else
@@ -467,8 +701,8 @@ F:SetScript("OnUpdate", function(_, dt)
 		acc = acc + dt
 		while acc >= E.DT do
 			acc = acc - E.DT
-			input.attack = attackQueued
-			attackQueued = false
+			input.attack, input.active, input.bomb = queued.attack, queued.active, queued.bomb
+			wipe(queued)
 			game:Step(input)
 			for _, ev in ipairs(game:Events()) do onEvent(ev) end
 		end

@@ -8,12 +8,16 @@ Karazhan sala por sala:
 
 Todo pasa dentro del addon, con arte propio.
 
-**Estado: 0.2.0, maqueteo jugable.** Incluye:
-- pisos generados de 6 a 14 salas;
-- puertas que se abren al limpiar;
-- limos, murciélagos (vuelan sobre los pilares) y esqueletos;
-- el jefe Limo Arcano, que invoca limos;
-- escalera al piso siguiente, corazones que caen, minimapa y récord.
+**Estado: 0.4.0.** Incluye:
+- pisos generados de 6 a 14 salas, con puertas que se abren al limpiar;
+- 6 biomas con sus peligros (pinchos, agua, runas de fuego), 9 enemigos, élites y un jefe por bioma;
+- experiencia y niveles: al subir eliges 1 de 3 mejoras;
+- botín (oro, llaves, bombas, maná, corazones), cofres normales, cerrados y malditos;
+- salas de tesoro, tienda, santuario, desafío y una secreta tras un muro agrietado que se abre con
+  bombas;
+- 4 objetos activos con maná (arco, nova de escarcha, parpadeo, escudo de luz);
+- 43 reliquias con rarezas de WoW y 3 conjuntos;
+- minimapa y récord.
 
 El plan completo para llegar a la 1.0 está en [PLAN.md](PLAN.md): enemigos y biomas, mejoras, botín,
 mazmorras en equipo, rankings y el plan de refinamiento.
@@ -21,7 +25,8 @@ mazmorras en equipo, rankings y el plan de refinamiento.
 - **Abrir:** el botón de la **Sala de Juegos**, compartido con Asedio Arcano y los juegos que
   vengan, o `/karazhan`.
 - **Teclas** (solo con la ventana abierta): WASD o flechas para moverte · Espacio o J para la espada ·
-  R para volver a empezar al morir · Esc para cerrar (la partida espera).
+  Q para el objeto activo · E para poner una bomba · 1, 2 o 3 para elegir mejora · R para volver a
+  empezar al morir · Esc para cerrar (la partida espera).
 - En combate de verdad la ventana se cierra sola y el teclado vuelve al juego.
 
 ## Instalar
@@ -31,6 +36,7 @@ juego** (un addon nuevo o imágenes nuevas no se cargan con `/reload`).
 
 ## Cómo está hecho
 
+- `Loot.lua`: niveles, mejoras, botín, cofres, salas especiales, bombas, objetos y reliquias.
 - `Engine.lua`: el juego en Lua puro, sin API de WoW, determinista (paso fijo de 1/60 s y aleatorio
   con semilla). Genera los pisos, los enemigos y su IA, y lleva colisiones, daño y botín.
 - `UI.lua`: dibuja con texturas reutilizadas del atlas de píxel-art, con el panel lateral, el

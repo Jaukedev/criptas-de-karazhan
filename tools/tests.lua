@@ -165,8 +165,11 @@ g:Step(IDLE)
 check("sala del jefe limpia", g.room.cleared, true)
 check("aparece la escalera", g.room.tiles[6][8], ">")
 check("el jefe suelta un corazón", #g.room.pickups >= 1, true)
+check("matar al jefe sube de nivel", g.choice ~= nil, true)
+while g.choice do g:Choose(1) end
 g.hero.hp = 2
-local p = g.room.pickups[1]
+local p
+for _, q in ipairs(g.room.pickups) do if q.kind == "heart" then p = q end end
 g.hero.x, g.hero.y, g.hero.invuln = p.x, p.y, 99
 g:Step(IDLE)
 check("el corazón cura", g.hero.hp, 4)
@@ -343,6 +346,274 @@ for i, b in ipairs(E.BIOMES) do
 end
 ok("los seis jefes pelean sin errores")
 
+-- ============ fases 4 y 5: niveles, botín, salas especiales, objetos y reliquias ============
+check("hay 40 reliquias o más", #E.RELICS >= 40, true)
+for _, rl in ipairs(E.RELICS) do
+	if not (rl.icon and rl.text and E.RARITY[rl.rarity] and (rl.stats or rl.flag)) then error("reliquia incompleta " .. rl.id) end
+end
+for id, s in pairs(E.SETS) do
+	for _, p in ipairs(s.pieces) do if E.RELIC[p].set ~= id then error("pieza mal puesta " .. p) end end
+end
+ok("reliquias completas y conjuntos bien armados")
+
+-- experiencia: subir de nivel pausa hasta elegir una mejora
+g = fresh()
+check("empieza en nivel 1", g.hero.level, 1)
+g:GainXp(E.XpNeed(1))
+check("sube a nivel 2", g.hero.level, 2)
+check("ofrece 3 mejoras", #g.choice, 3)
+local t0 = g.time
+g:Step(IDLE)
+check("pausado mientras eliges", g.time, t0)
+local before = { maxHp = g.hero.maxHp, dmg = g.hero.dmg, speed = g.hero.speed }
+g.choice = { 1, 2, 3 }
+check("elegir vigor", g:Choose(1), true)
+check("vigor da un corazón", g.hero.maxHp, before.maxHp + 2)
+check("ya no pausa", g.choice, nil)
+g:GainXp(E.XpNeed(2) + E.XpNeed(3))
+check("dos niveles de una vez", g.hero.level, 4)
+g:Choose(2)
+check("queda otra elección pendiente", g.choice ~= nil, true)
+g:Choose(3)
+check("sin más elecciones", g.choice, nil)
+
+-- mejoras de estadísticas se notan
+g = fresh()
+g.room.enemies = {}
+g.hero.x, g.hero.y = 3.5, 5.5
+run(g, { right = true }, 30)
+local plain = g.hero.x - 3.5
+g = fresh()
+g.room.enemies = {}
+g.hero.x, g.hero.y = 3.5, 5.5
+E.AddStats(g.hero, { speed = 1.5 })
+run(g, { right = true }, 30)
+check("prisa: llegas más lejos", g.hero.x - 3.5 > plain * 1.3, true)
+g = fresh()
+E.AddStats(g.hero, { reach = 1 })
+g.hero.fx, g.hero.fy, g.hero.swing = 1, 0, 0.1
+local sx = g:SwordBox()
+check("alcance: espada más larga", sx > g.hero.x + g.hero.half + 0.9, true)
+
+-- matar da experiencia y a veces botín
+g = fresh()
+local m = g:Mob("skel", 6.5, 3.5)
+m.hp = 0
+g.hero.invuln = 99
+g:Step(IDLE)
+check("matar da experiencia", g.hero.xp, E.MOBS.skel.cost)
+
+-- recoger botín
+g = fresh()
+g.room.cleared = true
+for _, k in ipairs({ "coin", "key", "bomb" }) do g:Drop(k, 3.5, 3.5) end
+g.hero.mana = 0
+g:Drop("mana", 3.5, 3.5)
+g:Step(IDLE)
+check("oro", g.hero.gold, 1)
+check("llave", g.hero.keys, 1)
+check("bomba", g.hero.bombs, 2)
+check("maná", g.hero.mana, 2)
+check("no queda nada", #g.room.pickups, 0)
+
+-- tienda: sin oro no compras; con oro sí; el pagaré descuenta
+g = fresh()
+g.room.cleared = true
+g.hero.hp = 2
+local item = g:Drop("heart", 3.5, 3.5, { price = 3 })
+g:Step(IDLE)
+check("sin oro no compras", #g.room.pickups, 1)
+g.hero.gold = 5
+g:Step(IDLE)
+check("compras con oro", g.hero.gold, 2)
+check("y te cura", g.hero.hp, 4)
+g.hero.has.discount = 1
+check("pagaré: 25% menos", g:Price({ price = 12 }), 9)
+
+-- cofres
+g = fresh()
+local ch = g:Drop("chest", 3.5, 3.5)
+g:Mob("skel", 12.5, 8.5).speed = 0
+g:Step(IDLE)
+check("el cofre no se abre con enemigos", ch.kind, "chest")
+g.room.cleared = true
+g:Step(IDLE)
+check("cofre abierto", ch.kind, "chestOpen")
+check("suelta botín", #g.room.pickups >= 2, true)
+g = fresh()
+g.room.cleared = true
+ch = g:Drop("chest", 3.5, 3.5, { lock = "locked" })
+g:Step(IDLE)
+check("cerrado sin llave", ch.kind, "chest")
+g.hero.keys = 1
+g:Step(IDLE)
+check("la llave lo abre", ch.kind, "chestOpen")
+check("gasta la llave", g.hero.keys, 0)
+local gotRelic
+for _, p in ipairs(g.room.pickups) do if p.kind == "relic" then gotRelic = p end end
+check("cofre cerrado da reliquia", gotRelic ~= nil, true)
+g = fresh()
+g.room.cleared = true
+ch = g:Drop("chest", 3.5, 3.5, { lock = "cursed" })
+g:Step(IDLE)
+check("cofre maldito duele", g.hero.hp, E.HERO.hp - 2)
+
+-- reliquias: estadísticas, efectos y conjuntos
+g = fresh()
+g:AddRelic("martillo")
+check("martillo: más daño", g.hero.dmg, E.SWORD.dmg + 0.5)
+g:AddRelic("afilar")
+g:Events()
+g:AddRelic("polvora")
+local setDone
+for _, ev in ipairs(g:Events()) do if ev[1] == "set" then setDone = ev[2] end end
+check("conjunto completo", setDone, "Herencia de Forjaz")
+check("bono del conjunto", g.hero.bombs, 1 + 5)
+local seen = {}
+for _ = 1, 30 do
+	local id = g:RandomRelic()
+	if id then
+		if seen[id] or g.hero.owned[id] then error("reliquia repetida " .. id) end
+		seen[id] = true
+	end
+end
+ok("las reliquias al azar no se repiten")
+
+g = fresh()
+g:AddRelic("fenix")
+g.hero.hp = 1
+g:HurtHero(5, 0, 0)
+check("fénix: revives", g.over, false)
+check("con vida", g.hero.hp > 0, true)
+g.hero.invuln = 0
+g.hero.hp = 1
+g:HurtHero(5, 0, 0)
+check("solo una vez", g.over, true)
+
+g = fresh()
+g:AddRelic("espinas")
+local near1 = g:Mob("skel", 4.2, 3.5)
+g:HurtHero(1, 4.2, 3.5)
+check("espinas dañan al cercano", near1.hp < near1.maxHp, true)
+
+-- bombas: mecha, daño y muros agrietados
+g = fresh()
+local foe = g:Mob("skel", 4.5, 3.5)
+foe.speed = 0
+g:Step({ bomb = true })
+check("pones una bomba", #g.bombs, 1)
+check("gastas la bomba", g.hero.bombs, 0)
+g.hero.x, g.hero.y = 11.5, 7.5
+run(g, IDLE, 60 * 2)
+check("la bomba estalla", #g.bombs, 0)
+check("y daña", foe.hp <= E.MOBS.skel.hp - E.BOMB.dmg, true)
+
+-- salas especiales y secretas en los pisos
+local secrets, treasure, shop = 0, 0, 0
+for seed = 1, 30 do
+	local rooms = E.Floor(E.Rng(seed), 3)
+	for _, r in pairs(rooms) do
+		if r.kind == "treasure" then treasure = treasure + 1 end
+		if r.kind == "shop" then shop = shop + 1 end
+		if r.kind == "secret" then
+			secrets = secrets + 1
+			local cracked = false
+			for dir in pairs(r.doors) do
+				local d = E.DIRS[dir]
+				local o = rooms[(r.x + d.dx) .. "," .. (r.y + d.dy)]
+				local back = E.DIRS[d.opp]
+				if o and o.tiles[back.ty][back.tx] == "C" then cracked = true end
+				if o.kind == "boss" then error("secreta junto al jefe") end
+			end
+			if not cracked then error("secreta sin muro agrietado") end
+		end
+	end
+end
+check("cada piso tiene tesoro", treasure, 30)
+check("cada piso tiene tienda", shop, 30)
+check("casi siempre hay sala secreta", secrets >= 25, true)
+
+-- la bomba abre el muro agrietado y la sala secreta tiene un cofre
+g = E.New(5)
+local parent, sdir
+for _, r in pairs(g.rooms) do
+	for dir, v in pairs(r.doors) do if v == "secret" then parent, sdir = r, dir end end
+end
+g.room = parent
+g.room.cleared, g.room.enemies = true, {}
+local d = E.DIRS[sdir]
+g.hero.x, g.hero.y = d.ex, d.ey
+check("el muro agrietado no deja pasar", g:Solid(d.tx, d.ty, g.hero), true)
+g.hero.bombs = 1
+g:Step({ bomb = true })
+g.hero.invuln = 99
+run(g, IDLE, 100)
+check("la bomba abre el pasaje", g.room.tiles[d.ty][d.tx], "D")
+g.hero.x, g.hero.y = d.tx - 0.5, d.ty - 0.5
+g:Step(IDLE)
+check("entras a la sala secreta", g.room.kind, "secret")
+local chest
+for _, p in ipairs(g.room.pickups) do if p.kind == "chest" then chest = p end end
+check("con un cofre", chest ~= nil, true)
+
+-- tesoro y tienda se amueblan al entrar
+for _, kind in ipairs({ "treasure", "shop", "shrine" }) do
+	g = E.New(8)
+	g.depth = 2
+	local target = { kind = kind, x = 9, y = 9, doors = { W = true }, enemies = {}, pickups = {}, cleared = true, layout = 1 }
+	target.tiles = E.BuildTiles(target)
+	g.rooms["9,9"] = target
+	g.room.x, g.room.y = 8, 9
+	g:Enter("E")
+	check(kind .. " amueblado", #g.room.pickups >= 1, true)
+end
+
+-- santuario: un corazón por una mejora
+g = fresh()
+g.room.cleared = true
+local altar = g:Drop("altar", 3.5, 3.5)
+g:Step(IDLE)
+check("el santuario cobra un corazón", g.hero.hp, E.HERO.hp - 2)
+check("y da una mejora", g.choice ~= nil, true)
+check("se apaga", altar.kind, "altarUsed")
+
+-- objetos activos: arco, nova, parpadeo, escudo
+g = fresh()
+local bat = g:Mob("skel", 8.5, 3.5)
+bat.speed = 0
+g.hero.fx, g.hero.fy = 1, 0
+local mana0 = g.hero.mana
+g:Step({ active = true })
+check("el arco gasta maná", g.hero.mana, mana0 - 1)
+run(g, IDLE, 60)
+check("la flecha daña", bat.hp, E.MOBS.skel.hp - 2)
+g.hero.mana = 0
+g:Events()
+g:Step({ active = true })
+check("sin maná no dispara", #g.arrows, 0)
+g = fresh()
+g.hero.active, g.hero.mana = "nova", 9
+local fz = g:Mob("skel", 4.5, 3.5)
+g:Step({ active = true })
+check("la nova congela", fz.frozen, true)
+g = fresh()
+g.hero.active, g.hero.mana = "blink", 9
+g.hero.x, g.hero.y, g.hero.fx, g.hero.fy = 3.5, 5.5, 1, 0
+g:Step({ active = true })
+check("parpadeo te mueve 3 casillas", math.abs(g.hero.x - 6.5) < 0.05, true)
+g = fresh()
+g.hero.active, g.hero.mana = "shield", 9
+g:Step({ active = true })
+check("el escudo te protege", g:HurtHero(1, 0, 0), false)
+g = fresh()
+g.room.cleared = true
+g:Drop("active", 3.5, 3.5, { id = "nova" })
+g:Step(IDLE)
+check("cambias de objeto", g.hero.active, "nova")
+check("el viejo queda en el suelo", g.room.pickups[1].id, "bow")
+g:Step(IDLE)
+check("y no se recoge solo", g.hero.active, "nova")
+
 -- resistencia: 30 partidas con teclas al azar por todos los biomas, sin errores
 local r = E.Rng(99)
 local keys = { "up", "down", "left", "right" }
@@ -350,10 +621,13 @@ for seed = 1, 30 do
 	g = E.New(seed)
 	g.depth = 1 + (seed % 6) * 3
 	g.hero.maxHp, g.hero.hp = 1e9, 1e9
+	if seed % 3 == 0 then for _, rl in ipairs(E.RELICS) do g:AddRelic(rl.id) end end
+	g.hero.active = E.ACTIVE_LIST[seed % 4 + 1]
 	local inp = {}
 	for step = 1, 60 * 40 do
+		if g.choice then g:Choose(r(3)) end
 		if step % 20 == 0 then
-			inp = { [keys[r(4)]] = true, attack = r(3) == 1 }
+			inp = { [keys[r(4)]] = true, attack = r(3) == 1, active = r(6) == 1, bomb = r(15) == 1 }
 			-- de vez en cuando, cruzar a otra sala para que se pueblen distintas
 			if r(10) == 1 and g.room.cleared then
 				local dir = next(g.room.doors)
@@ -382,6 +656,26 @@ ns.UI.Press("D", false)
 ns.UI.Press("SPACE", true)
 ns.UI.frame._s_OnUpdate(ns.UI.frame, 1 / 60)
 check("Espacio blande la espada", ns.UI.game.hero.swing > 0, true)
+-- teclas nuevas y el dibujo con botín, reliquias y cartas
+local ug = ns.UI.game
+ug.hero.mana = 4
+ns.UI.Press("Q", true)
+ns.UI.frame._s_OnUpdate(ns.UI.frame, 1 / 60)
+check("Q usa el objeto", #ug.arrows, 1)
+ns.UI.Press("E", true)
+ns.UI.frame._s_OnUpdate(ns.UI.frame, 1 / 60)
+check("E pone una bomba", #ug.bombs, 1)
+ug:AddRelic("ojo")
+ug:AddRelic("vacio")
+for _, k in ipairs({ "coin", "key", "mana", "chest", "altar" }) do ug:Drop(k, 9.5, 8.5) end
+ug:Drop("relic", 7.5, 8.5, { id = "atiesh", price = 26 })
+ug:Drop("active", 11.5, 8.5, { id = "blink" })
+ug:GainXp(E.XpNeed(ug.hero.level))
+ns.UI.Draw()
+check("cartas a la vista", ug.choice ~= nil, true)
+ns.UI.Press("2", true)
+check("2 elige la mejora", ug.choice, nil)
+ns.UI.Draw()
 ns.UI.game.over = true
 ns.UI.Press("R", true)
 check("R reinicia tras morir", ns.UI.game.over, false)

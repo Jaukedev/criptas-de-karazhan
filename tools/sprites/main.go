@@ -585,6 +585,71 @@ var fireRune = []string{
 	"................",
 }
 
+// ---- fases 4 y 5: botín ----------------------------------------------------------------------
+
+func blank(rows map[int]string) []string {
+	out := make([]string, N)
+	for i := range out {
+		if r, ok := rows[i]; ok {
+			out[i] = r
+		} else {
+			out[i] = "................"
+		}
+	}
+	return out
+}
+
+var coin = blank(map[int]string{
+	4: "......kkkk......", 5: ".....kyyyYk.....", 6: "....kyWyyyYk....", 7: "....kyyyYyYk....",
+	8: "....kyyyYyYk....", 9: "....kyyyyyYk....", 10: ".....kYYYYk.....", 11: "......kkkk......",
+})
+
+var keyArt = blank(map[int]string{
+	5: "..kkk...........", 6: ".kyyyk..........", 7: "kyWkyykkkkkkkk..",
+	8: "kyykyyyyyyyyyYk.", 9: ".kyyyk.kYk.kYk..", 10: "..kkk...k...k...",
+})
+
+var bombArt = blank(map[int]string{
+	2: "..........kZ....", 3: ".........kF.....", 4: "........kn......", 5: ".....kkkkk......",
+	6: "...kk11111kk....", 7: "..k1124111111k..", 8: ".k112411111111k.", 9: ".k111111111111k.",
+	10: ".k111111111111k.", 11: ".k111111111111k.", 12: "..k1111111111k..", 13: "...kk111111kk...",
+	14: ".....kkkkkk.....",
+})
+
+var vial = blank(map[int]string{
+	2: "......kkkk......", 3: "......kook......", 4: "......kkkk......", 5: "......kWek......",
+	6: "......kWek......", 7: ".....kWbbbk.....", 8: "....kWbBbbbk....", 9: "...kbBBbbbbbk...",
+	10: "...kbBbbbbbbk...", 11: "...kbbbbbbbbk...", 12: "....kbbbbbbk....", 13: ".....kkkkkk.....",
+})
+
+var chest = blank(map[int]string{
+	3: "...kkkkkkkkkk...", 4: "..kOOOOOOOOOOk..", 5: ".kOooooooooooOk.", 6: ".kooooooooooook.",
+	7: ".kiiiiiiyyiiiik.", 8: ".kiiiiiyYYiiiik.", 9: ".kOoooooYYoooOk.", 10: ".kooooooooooook.",
+	11: ".kooooooooooook.", 12: ".kOooooooooooOk.", 13: ".kkkkkkkkkkkkkk.",
+})
+
+var chestOpen = blank(map[int]string{
+	3: "...kkkkkkkkkk...", 4: "..kOOOOOOOOOOk..", 5: "..kkkkkkkkkkkk..", 6: ".kzzyzzZzzyzzzk.",
+	7: ".kiiiiiiiiiiiik.", 8: ".kooooooooooook.", 9: ".kOooooooooooOk.", 10: ".kooooooooooook.",
+	11: ".kooooooooooook.", 12: ".kOooooooooooOk.", 13: ".kkkkkkkkkkkkkk.",
+})
+
+var padlock = blank(map[int]string{
+	6: "......kkkk......", 7: ".....kyyyyk.....", 8: ".....kyYYyk.....", 9: ".....kykkyk.....",
+	10: ".....kyyyyk.....", 11: "......kkkk......",
+})
+
+var altar = blank(map[int]string{
+	4: "......kkkk......", 5: ".....kZFFZk.....", 6: "......kFFk......", 7: "...kkkkkkkkkk...",
+	8: "..k5555555555k..", 9: "..k4444444444k..", 10: "...k33333333k...", 11: "...k32233223k...",
+	12: "...k33333333k...", 13: "..k2222222222k..", 14: "..kkkkkkkkkkkk..",
+})
+
+var crack = blank(map[int]string{
+	3: ".......k........", 4: "......kk........", 5: "......k.k.......", 6: ".....k...k......",
+	7: ".....kk...k.....", 8: "....k.k...k.....", 9: "...k...k........", 10: "........k.......",
+})
+
 // overlay pone encima lo que no sea transparente
 func overlay(base, top []string) []string {
 	out := make([]string, N)
@@ -683,6 +748,10 @@ func sprites() []sprite {
 		{"mage1", swap(join(heroDownBody, legsA), mageColors)}, {"mage2", swap(join(heroDownBody, legsB), mageColors)},
 		{"archer1", overlay(join(skelBody, skelLegsA), bow)}, {"archer2", overlay(join(skelBody, skelLegsB), bow)},
 		{"orb", orb}, {"spikesDown", spikesDown}, {"spikesUp", spikesUp}, {"water", water}, {"fireRune", fireRune},
+		{"coin", coin}, {"key", keyArt}, {"bomb", bombArt}, {"mana", vial},
+		{"chest", chest}, {"chestOpen", chestOpen}, {"chestLocked", overlay(chest, padlock)},
+		{"chestCursed", swap(chest, map[byte]byte{'o': 'V', 'O': 'x', 'i': 'v', 'y': 'r', 'Y': 'm'})},
+		{"altar", altar}, {"wallCracked", overlay(wall, crack)},
 	}
 }
 

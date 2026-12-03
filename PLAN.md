@@ -21,8 +21,8 @@ Este documento tiene dos partes:
 | 1 | Combate base: moverse, espada, daño, retroceso, invulnerabilidad | ✅ |
 | 2 | Mazmorra: pisos generados, puertas que se abren al limpiar, jefe, escalera, minimapa, píxel-art | ✅ maqueteo |
 | 3 | Enemigos y biomas | ✅ |
-| 4 | Progresión dentro de la partida: experiencia, niveles, mejoras | |
-| 5 | Objetos y botín: drops, cofres, salas especiales, reliquias, objetos activos | |
+| 4 | Progresión dentro de la partida: experiencia, niveles, mejoras | ✅ |
+| 5 | Objetos y botín: drops, cofres, salas especiales, reliquias, objetos activos | ✅ |
 | 6 | Progreso entre partidas: guardado, desbloqueos, elegir raza y clase, logros | |
 | 7 | Mazmorras en equipo (2 a 5 jugadores) | |
 | 8 | Rankings: hermandad, reino y Cripta del Día | |

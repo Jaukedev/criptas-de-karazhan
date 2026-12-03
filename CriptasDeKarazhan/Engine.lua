@@ -120,7 +120,7 @@ function E.BuildTiles(r)
 	end
 	for dir in pairs(r.doors) do
 		local d = E.DIRS[dir]
-		t[d.ty][d.tx] = "D"
+		t[d.ty][d.tx] = r.doors[dir] == "secret" and "C" or "D" -- C: muro agrietado (se abre con bomba)
 	end
 	return t
 end
@@ -185,8 +185,42 @@ function E.Floor(rng, depth)
 	for _, r in ipairs(list) do if r.dist > boss.dist then boss = r end end
 	start.kind, start.cleared, start.visited = "start", true, true
 	boss.kind = "boss"
+	-- salas especiales, mejor en callejones sin salida
+	local ends, others = {}, {}
+	for _, r in ipairs(list) do
+		if not r.kind then
+			local n = 0
+			for _ in pairs(r.doors) do n = n + 1 end
+			table.insert(n == 1 and ends or others, r)
+		end
+	end
+	local specials = { "treasure", "shop" }
+	if depth >= 2 and rng(2) == 1 then specials[3] = "shrine" end
+	for _, kind in ipairs(specials) do
+		local pool = #ends > 0 and ends or others
+		if #pool > 0 then table.remove(pool, rng(#pool)).kind = kind end
+	end
+	if #others > 0 and rng(2) == 1 then others[rng(#others)].challenge = true end
+	-- una sala secreta tras un muro agrietado (nunca junto al jefe)
+	for _ = 1, 80 do
+		local from, dir = list[rng(#list)], ORDER[rng(4)]
+		local d = E.DIRS[dir]
+		local x, y = from.x + d.dx, from.y + d.dy
+		if from.kind ~= "boss" and not rooms[key(x, y)] then
+			local n = 0
+			for _, k in ipairs(ORDER) do
+				if rooms[key(x + E.DIRS[k].dx, y + E.DIRS[k].dy)] then n = n + 1 end
+			end
+			if n == 1 then
+				add(x, y, from, dir).kind = "secret"
+				from.doors[dir] = "secret"
+				break
+			end
+		end
+	end
 	for _, r in ipairs(list) do
 		r.kind = r.kind or "fight"
+		if r.kind ~= "fight" and r.kind ~= "boss" then r.cleared = true end
 		r.layout = r.kind == "fight" and rng(#E.LAYOUTS) or 1
 		r.tiles = E.BuildTiles(r)
 		if r.kind == "fight" then E.AddHazards(r, rng, depth) end
@@ -198,6 +232,7 @@ end
 
 local G = {}
 G.__index = G
+E.G = G -- Loot.lua le agrega el botín
 
 function E.New(seed)
 	local g = setmetatable({
@@ -208,6 +243,7 @@ function E.New(seed)
 		hero = true, x = 7.5, y = 5.5, half = E.HERO.half, hp = E.HERO.hp, maxHp = E.HERO.hp,
 		fx = 0, fy = 1, walk = 0, swing = 0, cooldown = 0, invuln = 0, knock = 0, kx = 0, ky = 0, hit = {},
 	}
+	g:InitLoot()
 	g:NextFloor()
 	return g
 end
@@ -228,6 +264,7 @@ function G:NextFloor()
 	self.depth = self.depth + 1
 	self.rooms, self.room = E.Floor(self.rng, self.depth)
 	self.shots, self.marks = {}, {}
+	self.arrows, self.bombs, self.placed = {}, {}, {}
 	local h = self.hero
 	h.x, h.y, h.knock, h.swing = 7.5, 5.5, 0, 0
 	if self.depth > 1 then h.hp = min(h.maxHp, h.hp + 2) end
@@ -241,7 +278,7 @@ end
 
 function G:Solid(tx, ty, who)
 	local c = self:Tile(tx, ty)
-	if c == nil or c == "#" then return true end
+	if c == nil or c == "#" or c == "C" then return true end
 	if c == "P" then return not (who and who.fly) end
 	if c == "D" then return not (who and who.hero and self.room.cleared) end
 	return false
@@ -291,9 +328,9 @@ function G:SwordBox()
 	local h = self.hero
 	if h.swing <= 0 then return nil end
 	local S = E.SWORD
-	local cx, cy = h.x + h.fx * (h.half + S.reach / 2), h.y + h.fy * (h.half + S.reach / 2)
-	if h.fx ~= 0 then return cx, cy, S.reach / 2, S.width / 2 end
-	return cx, cy, S.width / 2, S.reach / 2
+	local cx, cy = h.x + h.fx * (h.half + h.reach / 2), h.y + h.fy * (h.half + h.reach / 2)
+	if h.fx ~= 0 then return cx, cy, h.reach / 2, S.width / 2 end
+	return cx, cy, S.width / 2, h.reach / 2
 end
 
 -- Peligros con ciclo (iguales para toda la sala: se pueden leer y esquivar)
@@ -308,15 +345,30 @@ end
 function G:HurtHero(dmg, sx, sy)
 	local h = self.hero
 	if h.invuln > 0 or self.over then return false end
+	if h.armor > 0 and self.rng(100) <= h.armor then
+		h.invuln = 0.4
+		self:emit("block")
+		return false
+	end
 	h.hp = h.hp - dmg
-	h.invuln = E.HERO.invuln
+	h.invuln = E.HERO.invuln + (h.has.secondWind and 0.5 or 0)
+	if h.has.bloodMana then h.mana = min(h.maxMana, h.mana + 2) end
+	if h.has.thorns then
+		for _, e in ipairs(self.room.enemies) do
+			if e.hp > 0 and (e.x - h.x) ^ 2 + (e.y - h.y) ^ 2 < 2.6 then self:Damage(e, 1) end
+		end
+	end
 	local dx, dy = h.x - sx, h.y - sy
 	local d = sqrt(dx * dx + dy * dy)
 	if d < 0.01 then dx, dy, d = -h.fx, -h.fy, 1 end
 	h.knock, h.kx, h.ky = E.HERO.pushTime, dx / d * E.HERO.push, dy / d * E.HERO.push
 	h.swing = 0
 	self:emit("hurt")
-	if h.hp <= 0 then
+	if h.hp <= 0 and h.has.phoenix then
+		h.has.phoenix = h.has.phoenix > 1 and h.has.phoenix - 1 or nil
+		h.hp, h.invuln = min(h.maxHp, 4), 2
+		self:emit("phoenix")
+	elseif h.hp <= 0 then
 		h.hp = 0
 		self.over = true
 		self:emit("dead")
@@ -332,7 +384,7 @@ function G:Mob(kind, x, y)
 	if M.boss then hp = M.hp + 2 * ((d - 1) % 3) + (d > 15 and floor(M.hp * 0.5 + (d - 16) * 2) or 0) end
 	local e = {
 		kind = kind, x = x, y = y, half = M.half, hp = hp, maxHp = hp, fly = M.fly, heavy = M.heavy, boss = M.boss,
-		speed = M.speed * min(1.5, 1 + 0.04 * (d - 1)),
+		speed = M.speed * min(1.5, 1 + 0.04 * (d - 1)) * (self.hero.has.slow and 0.85 or 1),
 		stun = 0, kx = 0, ky = 0, t = 0, cd = 1 + self.rng(10) / 10, dx = 0, dy = 0, summon = 3, state = "walk",
 	}
 	table.insert(self.room.enemies, e)
@@ -371,6 +423,10 @@ function G:Populate()
 	end
 	local budget = min(12, 2 + self.depth + self.rng(3) - 1)
 	local eliteChance = min(35, 5 + 3 * self.depth)
+	if r.challenge then
+		budget, eliteChance = floor(budget * 1.6), eliteChance + 15
+		self:emit("challenge")
+	end
 	for _ = 1, 40 do
 		if budget <= 0 then break end
 		local k = biome.mobs[self.rng(#biome.mobs)]
@@ -391,6 +447,8 @@ function G:Enter(dir)
 	if not next then return end
 	self.room = next
 	self.shots, self.marks = {}, {}
+	self.arrows, self.bombs = {}, {}
+	if not next.furnished then self:Furnish(next) end
 	local h = self.hero
 	h.x, h.y, h.knock, h.swing = E.DIRS[d.opp].ex, E.DIRS[d.opp].ey, 0, 0
 	next.visited = true
@@ -586,7 +644,7 @@ end
 
 -- input = { up, down, left, right, attack } (attack: se pulsó en este paso)
 function G:Step(input)
-	if self.over then return end
+	if self.over or self.choice then return end -- choice: eligiendo mejora (pausa)
 	local dt, h, H, room = E.DT, self.hero, E.HERO, self.room
 	self.time = self.time + dt
 
@@ -608,17 +666,19 @@ function G:Step(input)
 			else h.fx, h.fy = 0, iy end
 			local n = (ix ~= 0 and iy ~= 0) and (1 / sqrt(2)) or 1
 			if h.swing <= 0 then
-				self:Move(h, ix * n * H.speed * dt, iy * n * H.speed * dt)
+				self:Move(h, ix * n * h.speed * dt, iy * n * h.speed * dt)
 				h.moving = true
 				h.walk = h.walk + dt
 			end
 		end
 	end
 	if input.attack and h.cooldown <= 0 and h.knock <= 0 then
-		h.swing, h.cooldown, h.hit = E.SWORD.time, E.SWORD.cooldown, {}
+		h.swing, h.cooldown, h.hit = E.SWORD.time, h.cd, {}
 		self:emit("swing")
+		if h.has.beam and h.hp >= h.maxHp then self:Arrow(h.fx, h.fy, h.dmg, "beam") end
 	end
 	h.swing = max(0, h.swing - dt)
+	self:UseItems(input)
 
 	-- salir por una puerta abierta, bajar la escalera, o pisar un peligro
 	local tx, ty = floor(h.x) + 1, floor(h.y) + 1
@@ -643,12 +703,11 @@ function G:Step(input)
 			e.faded = e.kind == "ghost" and e.t % 3 >= 2
 			if not h.hit[e] and not e.faded and E.Overlap(sx, sy, sw, sh, e.x, e.y, e.half, e.half) then
 				h.hit[e] = true
-				e.hp = e.hp - E.SWORD.dmg
+				self:Damage(e, h.dmg)
 				local push = e.heavy and 0.25 or 1
 				if e.state ~= "dash" then
-					e.stun, e.kx, e.ky = e.heavy and 0.1 or 0.25, h.fx * E.SWORD.push * push, h.fy * E.SWORD.push * push
+					e.stun, e.kx, e.ky = h.has.frost and 0.6 or e.heavy and 0.1 or 0.25, h.fx * E.SWORD.push * push, h.fy * E.SWORD.push * push
 				end
-				self:emit("hit", e)
 			end
 		end
 		for _, s in ipairs(self.shots) do
@@ -679,6 +738,7 @@ function G:Step(input)
 		end
 	end
 	self.marks = marks
+	self:StepLoot(dt)
 
 	-- enemigos
 	local alive = {}
@@ -703,9 +763,7 @@ function G:Step(input)
 				end
 			end
 			if e.elite == "explosive" then self:Mark(e.x, e.y, 1.4, 0.6, 1) end
-			if e.boss or self.rng(100) <= (e.elite and 50 or E.HEART_CHANCE) then
-				room.pickups[#room.pickups + 1] = { kind = "heart", x = e.x, y = e.y, half = 0.3 }
-			end
+			self:OnKill(e)
 		else
 			if not e.faded and E.Overlap(h.x, h.y, h.half, h.half, e.x, e.y, e.half, e.half) then
 				if self:HurtHero(E.MOBS[e.kind].dmg, e.x, e.y) and e.elite == "vampiric" then
@@ -726,17 +784,8 @@ function G:Step(input)
 			room.tiles[6][8] = ">"
 			self:emit("stairs")
 		end
+		self:OnClear(room)
 	end
 
-	-- recoger
-	local keep = {}
-	for _, p in ipairs(room.pickups) do
-		if E.Overlap(h.x, h.y, h.half, h.half, p.x, p.y, p.half, p.half) and h.hp < h.maxHp then
-			h.hp = min(h.maxHp, h.hp + 2)
-			self:emit("pickup", p)
-		else
-			keep[#keep + 1] = p
-		end
-	end
-	room.pickups = keep
+	self:Collect(dt)
 end
