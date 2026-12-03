@@ -805,6 +805,57 @@ check("y de ahí otra partida", ns.UI.game.over, false)
 ns.UI.Press("ESCAPE", true)
 check("Esc cierra", ns.UI.frame:IsShown(), false)
 
+-- ============ fase 9: pulido ============
+ns.db = ns.Meta.Init({ realClass = "warrior", realRace = "orc" })
+ns.UI.Toggle()
+ns.UI.ShowMenu()
+ns.UI.Press("SPACE", true)
+local pg = ns.UI.game
+check("tu raza real por defecto en el juego", pg.race, "orc")
+check("pista del comienzo, una vez", ns.db.hints.start, true)
+local t1 = pg.time
+ns.UI.Press("P", true)
+ns.UI.frame._s_OnUpdate(ns.UI.frame, 0.2)
+check("P pausa", pg.time, t1)
+ns.UI.Draw()
+ns.UI.Press("P", true)
+ns.UI.frame._s_OnUpdate(ns.UI.frame, 0.2)
+check("P sigue", pg.time > t1, true)
+-- golpe: partículas, número de daño y una pausa corta
+pg.room.cleared = false
+local dummy = pg:Mob("skel", pg.hero.x + 1, pg.hero.y)
+dummy.speed = 0
+pg.hero.fx, pg.hero.fy = 1, 0
+ns.UI.Press("SPACE", true)
+ns.UI.frame._s_OnUpdate(ns.UI.frame, 1 / 60)
+local t2 = pg.time
+ns.UI.frame._s_OnUpdate(ns.UI.frame, 0.02)
+check("pausa breve al golpear", pg.time, t2)
+ns.UI.Draw()
+ns.UI.frame._s_OnUpdate(ns.UI.frame, 0.1)
+check("después sigue", pg.time > t2, true)
+-- guardar al cerrar y seguir al abrir
+ns.UI.Press("ESCAPE", true)
+check("al cerrar se guarda", ns.db.save ~= nil, true)
+-- opciones
+ns.db.opts.colorblind = true
+ns.UI.Toggle()
+ns.UI.Draw()
+check("se reabre la misma partida", ns.UI.game.race, "orc")
+ns.UI.RefreshOptions()
+-- el aviso en los vuelos
+ns.UI.Press("ESCAPE", true)
+_G.UnitOnTaxi = function() return true end
+ns.UI.CheckFlight()
+check("despegas: sugiere jugar", ns.UI.flyBtn:IsShown(), true)
+_G.UnitOnTaxi = function() return false end
+ns.UI.CheckFlight()
+check("aterrizas: el aviso se va", ns.UI.flyBtn:IsShown(), false)
+ns.db.opts.flight = false
+_G.UnitOnTaxi = function() return true end
+ns.UI.CheckFlight()
+check("sin la opción no avisa", ns.UI.flyBtn:IsShown(), false)
+
 -- Sala de Juegos: Criptas está en el menú compartido
 local found
 for _, gm in ipairs(SalaDeJuegos.games) do if gm.id == "criptas" then found = gm end end

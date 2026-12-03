@@ -305,7 +305,7 @@ local mapCells = {}
 local MAP_COLOR = { treasure = { 0.95, 0.8, 0.2 }, shop = { 0.3, 0.8, 0.35 }, shrine = { 0.4, 0.75, 1 }, secret = { 0.8, 0.4, 1 } }
 local help = F:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 help:SetPoint("BOTTOMLEFT", PAD, PAD - 2)
-help:SetText("WASD mover · Espacio espada · Q objeto · E bomba · 1/2/3 elegir mejora · Esc cerrar (la partida espera)")
+help:SetText("WASD mover · Espacio espada · Q objeto · E bomba · 1/2/3 mejora · P pausa · Esc cerrar")
 
 local function drawMap(g)
 	local n = 0
@@ -350,6 +350,13 @@ end
 
 local game, tiledFor, tiledCleared, lastDust
 local ROBE = { 0.62, 0.4, 0.9 } -- túnica arcana sin clase
+local parts, floaters, dying = {}, {}, {} -- efectos: partículas, números de daño, enemigos que mueren
+local hitstop, gamePaused = 0, false
+local function opt(k)
+	local o = ns.db and ns.db.opts
+	if not o then return k ~= "colorblind" end
+	return o[k]
+end
 local input = {}
 local queued = {} -- teclas de un toque (espada, objeto, bomba) hasta el próximo paso
 local fade, shake, bannerFor = 0, 0, 0
@@ -398,6 +405,7 @@ local function label(text, x, y)
 	s:ClearAllPoints()
 	s:SetPoint("TOP", board, "TOPLEFT", x * TS, -y * TS)
 	s:SetText(text)
+	s:SetAlpha(1)
 	s:Show()
 end
 
@@ -433,6 +441,43 @@ for i = 1, 3 do
 	c:SetScript("OnClick", function() if game then game:Choose(i) end end)
 	c:Hide()
 	cards[i] = c
+end
+
+-- sombras, enemigos que mueren, partículas, números de daño y (modo daltónico) nombre del élite
+local function shadow(x, y, w)
+	local t = sprite("orb", x, y, w, false, false, "BORDER")
+	t:SetVertexColor(0, 0, 0)
+	t:SetAlpha(0.35)
+	t:ClearAllPoints()
+	t:SetSize(w * TS, w * 0.4 * TS)
+	t:SetPoint("CENTER", board, "TOPLEFT", x * TS, -y * TS)
+end
+
+local function drawFx(g)
+	local h = g.hero
+	shadow(h.x, h.y + 0.38, 0.8)
+	for _, e in ipairs(g.room.enemies) do
+		local look = LOOK[e.kind]
+		shadow(e.x, e.y + e.half + (e.fly and 0.35 or 0.05), look[2] * (e.fly and 0.5 or 0.8))
+		if opt("colorblind") and e.elite then label(("|cffffffff%s|r"):format(E.AFFIX_NAME[e.elite]), e.x, e.y - look[2] / 2 - 0.55) end
+	end
+	for _, d in ipairs(dying) do
+		local look = LOOK[d.kind]
+		local name = (d.kind == "dancer" and d.variant == 2) and "archer" or look[1]
+		local grow = 1 + (0.3 - d.t)
+		local tex = sprite(name .. "1", d.x, d.y, look[2] * grow, false, false, "ARTWORK")
+		tex:SetVertexColor(1, 1, 1)
+		tex:SetAlpha(d.t / 0.3)
+	end
+	for _, p in ipairs(parts) do
+		local tex = sprite("orb", p.x, p.y, p.size, false, false, "OVERLAY")
+		tex:SetVertexColor(p.r, p.g, p.b)
+		tex:SetAlpha(p.t / p.life)
+	end
+	for _, f in ipairs(floaters) do
+		label(f.text, f.x, f.y)
+		labels[labelsUsed]:SetAlpha(math.min(1, f.t * 2))
+	end
 end
 
 function UI.Draw()
@@ -500,6 +545,7 @@ function UI.Draw()
 		local c = look[3] or (e.elite and ELITE_TINT[e.elite])
 		if c then tex:SetVertexColor(c[1], c[2], c[3]) end
 		if e.faded then tex:SetAlpha(0.3) end
+		if e.t < 0.35 and not e.faded then tex:SetAlpha(0.2 + e.t / 0.35 * 0.8) end -- aparece
 		if e.tele and floor(t * 16) % 2 == 0 then tex:SetVertexColor(1, 1, 1); tex:SetAlpha(1) end
 		if e.state == "dizzy" then tex:SetAlpha(0.6 + 0.4 * math.sin(t * 20)) end
 		if e.stun > 0 then tex:SetVertexColor(1, 0.45, 0.45) end
@@ -552,6 +598,7 @@ function UI.Draw()
 		if h.fx ~= 0 then sprite("swordR", sx, sy, 1, h.fx < 0, false, "OVERLAY")
 		else sprite("swordD", sx, sy, 1, false, h.fy < 0, "OVERLAY") end
 	end
+	drawFx(g)
 	for i = used + 1, #pool do pool[i]:Hide() end
 	for i = iconsUsed + 1, #icons do icons[i]:Hide() end
 	for i = labelsUsed + 1, #labels do labels[i]:Hide() end
@@ -606,13 +653,15 @@ function UI.Draw()
 		c:SetShown(u ~= nil)
 	end
 	local paused = InCombatLockdown()
-	shade:SetShown(g.over or paused or g.choice ~= nil)
-	msg:SetShown(g.over or paused)
+	shade:SetShown(g.over or paused or gamePaused or g.choice ~= nil)
+	msg:SetShown(g.over or paused or gamePaused)
 	cardTitle:SetShown(g.choice ~= nil and not paused)
 	if g.over then
 		msg:SetText(("Caíste en el piso %d\n|cffb48cff+%d de polvo arcano|r\n\n|cffffffffR para volver al campamento|r"):format(g.depth, lastDust or 0))
 	elseif paused then
 		msg:SetText("En combate: la cripta espera")
+	elseif gamePaused then
+		msg:SetText("Pausa\n\n|cffffffffP para seguir|r")
 	end
 	fadeTex:SetAlpha(math.max(0, fade / 0.25))
 	banner:SetShown(bannerFor > 0)
@@ -625,8 +674,130 @@ local function say(text, secs)
 	bannerFor = secs or 1.5
 end
 
+-- Pulido: sonidos, partículas, números de daño, pausa al golpear, sombras y pistas -------------
+
+-- sonidos del propio juego (si un nombre no existe en esta versión, prueba el siguiente)
+local SOUNDS = {
+	coin = { "LOOT_WINDOW_COIN_SOUND" }, chest = { "IG_BACKPACK_OPEN" }, relic = { "UI_EPICLOOT_TOAST", "IG_QUEST_LIST_COMPLETE" },
+	level = { "UI_LEVEL_UP", "LEVELUP", "IG_QUEST_LIST_COMPLETE" }, boss = { "RAID_WARNING" }, stairs = { "READY_CHECK" },
+	dead = { "IG_QUEST_FAILED" }, ach = { "UI_ALERT_ACHIEVEMENT", "ACHIEVEMENT_MENU_OPEN" }, buy = { "MONEY_FRAME_OPEN" },
+	clear = { "IG_SPELLBOOK_CLOSE" }, secret = { "IG_PLAYER_INVITE" }, click = { "IG_MAINMENU_OPTION_CHECKBOX_ON" },
+	pause = { "IG_MAINMENU_OPEN" },
+}
+local function sound(key)
+	if not (PlaySound and SOUNDKIT) or not opt("sound") then return end
+	for _, n in ipairs(SOUNDS[key] or {}) do
+		if SOUNDKIT[n] then PlaySound(SOUNDKIT[n], "SFX"); return end
+	end
+end
+UI.Sound = sound
+
+local function burst(x, y, n, r, g, b, speed)
+	for i = 1, n do
+		local a = math.random() * 6.283
+		local v = (speed or 3) * (0.4 + math.random() * 0.8)
+		parts[#parts + 1] = { x = x, y = y, vx = math.cos(a) * v, vy = math.sin(a) * v, t = 0.45, life = 0.45, r = r, g = g, b = b, size = 0.18 + math.random() * 0.14 }
+	end
+end
+local function floatText(x, y, text)
+	floaters[#floaters + 1] = { x = x, y = y, t = 0.8, text = text }
+end
+
+local function stepFx(dt)
+	local keep = {}
+	for _, p in ipairs(parts) do
+		p.t = p.t - dt
+		p.x, p.y = p.x + p.vx * dt, p.y + p.vy * dt
+		p.vx, p.vy = p.vx * 0.9, p.vy * 0.9
+		if p.t > 0 then keep[#keep + 1] = p end
+	end
+	parts = keep
+	keep = {}
+	for _, f in ipairs(floaters) do
+		f.t, f.y = f.t - dt, f.y - dt * 1.2
+		if f.t > 0 then keep[#keep + 1] = f end
+	end
+	floaters = keep
+	keep = {}
+	for _, d in ipairs(dying) do
+		d.t = d.t - dt
+		if d.t > 0 then keep[#keep + 1] = d end
+	end
+	dying = keep
+end
+
+-- pistas para quien juega por primera vez (cada una sale una sola vez)
+local hintText = board:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+hintText:SetPoint("BOTTOM", 0, 10)
+hintText:SetWidth(E.W * TS - 40)
+local hintBg = board:CreateTexture(nil, "OVERLAY")
+hintBg:SetColorTexture(0, 0, 0, 0.6)
+hintBg:SetPoint("TOPLEFT", hintText, "TOPLEFT", -8, 5)
+hintBg:SetPoint("BOTTOMRIGHT", hintText, "BOTTOMRIGHT", 8, -5)
+local hintFor = 0
+local HINTS = {
+	start = "Muévete con WASD o las flechas. Espacio o J: espada.",
+	locked = "La sala se cerró: derrota a todos los enemigos para abrir las puertas.",
+	clear = "¡Puertas abiertas! Busca la sala del jefe: es la morada del mapa.",
+	pickup = "Q usa tu objeto (gasta maná, la barra azul) · E pone una bomba.",
+	boss = "El jefe guarda la escalera al piso siguiente.",
+	stairs = "Pisa la escalera para bajar. Bajando curas 1 corazón.",
+	cracked = "Ese muro agrietado esconde algo: ponle una bomba con E.",
+	shop = "Tienda: toca lo que quieras comprar. El precio está en oro.",
+	treasure = "Sala del tesoro: toma lo que hay en el pedestal.",
+	shrine = "Santuario: das 1 corazón de vida a cambio de una mejora.",
+	level = "¡Subes de nivel! Elige una mejora con 1, 2 o 3.",
+	pause = "P pausa la partida. Esc cierra la ventana y la partida espera.",
+}
+local function hint(id)
+	local db = ns.db
+	if not db or not db.hints or db.hints[id] or not HINTS[id] then return end
+	db.hints[id] = true
+	hintText:SetText(HINTS[id])
+	hintFor = 6
+end
+UI.Hint = hint
+
+local function polish(ev)
+	local name, g = ev[1], game
+	if name == "hit" then
+		local e, crit, dmg = ev[2], ev[3], ev[4]
+		burst(e.x, e.y, crit and 8 or 4, 1, crit and 0.85 or 1, crit and 0.3 or 1)
+		if dmg then floatText(e.x, e.y - e.half - 0.2, (crit and "|cffffd100%s!|r" or "%s"):format(floor(dmg * 10 + 0.5) / 10)) end
+		hitstop = 0.05
+	elseif name == "kill" then
+		local e = ev[2]
+		burst(e.x, e.y, e.boss and 30 or 10, 0.85, 0.75, 1, e.boss and 5 or 3)
+		dying[#dying + 1] = { kind = e.kind, x = e.x, y = e.y, t = 0.3, variant = e.variant }
+	elseif name == "boom" then
+		burst(ev[2], ev[3], 14, 1, 0.6, 0.2, 5)
+	elseif name == "hurt" then
+		burst(g.hero.x, g.hero.y, 6, 1, 0.25, 0.25)
+	elseif name == "pickup" then
+		local k = ev[2].kind
+		sound((k == "coin") and "coin" or "click")
+		hint("pickup")
+	elseif name == "chest" then sound("chest")
+	elseif name == "relic" then sound("relic")
+	elseif name == "level" then sound("level"); hint("level")
+	elseif name == "boss" then sound("boss"); hint("boss")
+	elseif name == "stairs" then sound("stairs"); hint("stairs")
+	elseif name == "dead" then sound("dead")
+	elseif name == "buy" then sound("buy")
+	elseif name == "secret" then sound("secret")
+	elseif name == "locked" then hint("locked")
+	elseif name == "clear" then if g.room.kind ~= "start" then sound("clear"); hint("clear") end
+	elseif name == "room" then
+		local r = g.room
+		hint(r.kind)
+		for _, d in pairs(E.DIRS) do if r.tiles[d.ty][d.tx] == "C" then hint("cracked") end end
+		if g.depth == 1 and r.dist and r.dist >= 2 then hint("pause") end
+	end
+end
+
 local function onEvent(ev)
 	local name = ev[1]
+	polish(ev)
 	if ns.db then
 		for _, a in ipairs(ns.Meta.OnEvent(ns.db, game, ev)) do say(("|cffffd100Logro: %s|r\n%s"):format(a.name, a.text), 2.5) end
 	end
@@ -634,7 +805,7 @@ local function onEvent(ev)
 	if name == "room" then fade = 0.25
 	elseif name == "floor" then fade = 0.25; say(ev[3] and ("Piso %d\n|cffd0b0ff%s|r"):format(ev[2], ev[3]) or ("Piso %d"):format(ev[2]), 2.2)
 	elseif name == "boss" then say(ev[2], 1.8)
-	elseif name == "hurt" then shake = 0.15
+	elseif name == "hurt" then if opt("shake") then shake = 0.15 end
 	elseif name == "clear" then if game.room.kind ~= "start" then say("¡Sala despejada!", 1.2) end
 	elseif name == "stairs" then say("La escalera se abre", 2)
 	elseif name == "relic" then
@@ -785,6 +956,73 @@ go:SetPoint("BOTTOM", 0, 6)
 go:SetText("Bajar a las criptas (Espacio)")
 go:SetScript("OnClick", function() UI.NewGame() end)
 
+-- Opciones: sonido, sacudida, modo daltónico, escala de la ventana, aviso en los vuelos
+local OPTIONS = {
+	{ id = "sound", name = "Sonidos" },
+	{ id = "shake", name = "Sacudir la pantalla al recibir daño" },
+	{ id = "colorblind", name = "Modo daltónico (nombre sobre los élites)" },
+	{ id = "flight", name = "Sugerir una partida al volar" },
+	{ id = "scale", name = "Tamaño de la ventana" },
+}
+local SCALES = { 0.8, 0.9, 1, 1.15, 1.3 }
+local optPanel = CreateFrame("Frame", nil, menu, "BackdropTemplate")
+optPanel:SetSize(300, 150)
+optPanel:SetPoint("CENTER")
+optPanel:SetFrameLevel(menu:GetFrameLevel() + 10)
+optPanel:EnableMouse(true)
+if optPanel.SetBackdrop then
+	optPanel:SetBackdrop({
+		bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+		tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 },
+	})
+	optPanel:SetBackdropColor(0.06, 0.04, 0.1, 0.98)
+end
+optPanel:Hide()
+local optTitle = text(optPanel, "GameFontNormal", "TOP", 0, -10)
+optTitle:SetText("Opciones")
+local optRows = {}
+local function refreshOptions()
+	local o = db().opts
+	for i, row in ipairs(optRows) do
+		local id = OPTIONS[i].id
+		local v = o[id]
+		local val = id == "scale" and ("%d%%"):format(v * 100) or (v and "|cff1eff00sí|r" or "|cffff5050no|r")
+		row.text:SetText(("%s: %s"):format(OPTIONS[i].name, val))
+	end
+	F:SetScale(o.scale or 1)
+end
+for i, o in ipairs(OPTIONS) do
+	local b = CreateFrame("Button", nil, optPanel)
+	b:SetSize(280, 18)
+	b:SetPoint("TOPLEFT", 12, -28 - (i - 1) * 18)
+	b.text = text(b, "GameFontHighlightSmall", "LEFT", 0, 0)
+	b:SetScript("OnClick", function()
+		local opts = db().opts
+		if o.id == "scale" then
+			local nextScale = SCALES[1]
+			for j, s in ipairs(SCALES) do if math.abs(s - (opts.scale or 1)) < 0.01 then nextScale = SCALES[j % #SCALES + 1] end end
+			opts.scale = nextScale
+		else
+			opts[o.id] = not opts[o.id]
+		end
+		sound("click")
+		refreshOptions()
+	end)
+	optRows[i] = b
+end
+local optClose = CreateFrame("Button", nil, optPanel, "UIPanelButtonTemplate")
+optClose:SetSize(90, 20)
+optClose:SetPoint("BOTTOM", 0, 8)
+optClose:SetText("Listo")
+optClose:SetScript("OnClick", function() optPanel:Hide() end)
+local optBtn = CreateFrame("Button", nil, menu)
+optBtn:SetSize(70, 16)
+optBtn:SetPoint("TOPLEFT", 10, -10)
+optBtn.text = text(optBtn, "GameFontNormalSmall", "LEFT", 0, 0)
+optBtn.text:SetText("Opciones")
+optBtn:SetScript("OnClick", function() refreshOptions(); optPanel:SetShown(not optPanel:IsShown()) end)
+UI.RefreshOptions = refreshOptions
+
 function refreshMenu()
 	local d = db()
 	if not Meta.ClassOpen(d, d.class) then d.class = d.realClass end
@@ -844,12 +1082,14 @@ end
 function UI.NewGame()
 	menu:Hide()
 	side:Show()
+	gamePaused = false
 	game = E.New(math.random(1, 2147483000), ns.Meta.Options(ns.db or ns.Meta.Init({})))
 	UI.game = game
 	UI.Save()
 	wipe(queued)
 	tiledFor = nil
 	for _, ev in ipairs(game:Events()) do onEvent(ev) end
+	hint("start")
 	UI.Draw()
 end
 
@@ -857,7 +1097,7 @@ end
 -- combate, como Asedio. Se sueltan al cerrar y antes del combate.
 local KEYS = {
 	W = "up", UP = "up", S = "down", DOWN = "down", A = "left", LEFT = "left", D = "right", RIGHT = "right",
-	SPACE = "attack", J = "attack", ENTER = "attack", R = "restart", Q = "active", E = "bomb",
+	SPACE = "attack", J = "attack", ENTER = "attack", R = "restart", P = "pause", Q = "active", E = "bomb",
 	["1"] = "choose", ["2"] = "choose", ["3"] = "choose",
 }
 local keyBtn = CreateFrame("Button", "CriptasDeKarazhanKeys", UIParent)
@@ -869,6 +1109,10 @@ function UI.Press(key, down)
 	if key == "ESCAPE" then if down then F:Hide() end return end
 	local a = KEYS[key]
 	if not a then return end
+	if a == "pause" then
+		if down and game and not game.over then gamePaused = not gamePaused; sound("pause") end
+		return
+	end
 	if menu:IsShown() then
 		if down and (a == "attack" or key == "ENTER") then UI.NewGame() end
 		return
@@ -904,7 +1148,13 @@ F:SetScript("OnUpdate", function(_, dt)
 		if IsKeyDown and not IsKeyDown(key) then input[a], heldKey[a] = nil, nil end
 	end
 	fade, shake, bannerFor = math.max(0, fade - dt), math.max(0, shake - dt), math.max(0, bannerFor - dt)
-	if not InCombatLockdown() then
+	hintFor = math.max(0, hintFor - dt)
+	hintText:SetShown(hintFor > 0)
+	hintBg:SetShown(hintFor > 0)
+	hintText:SetAlpha(math.min(1, hintFor))
+	stepFx(dt)
+	hitstop = hitstop - dt
+	if not InCombatLockdown() and not gamePaused and hitstop <= 0 then
 		acc = acc + dt
 		while acc >= E.DT do
 			acc = acc - E.DT
@@ -919,6 +1169,7 @@ F:SetScript("OnUpdate", function(_, dt)
 end)
 
 F:SetScript("OnShow", function()
+	if ns.db and ns.db.opts then F:SetScale(ns.db.opts.scale or 1) end
 	local w = ns.db and ns.db.window
 	if w and w[1] then
 		F:ClearAllPoints()
@@ -957,3 +1208,46 @@ if _G.SalaDeJuegos then
 		end,
 	})
 end
+
+-- En los vuelos: al despegar, un aviso con un botón para jugar (como Asedio). Al aterrizar no se
+-- corta nada: la partida sigue y se guarda sola.
+local flyBtn = CreateFrame("Button", "CriptasDeKarazhanVuelo", UIParent, "BackdropTemplate")
+flyBtn:SetSize(300, 34)
+flyBtn:SetPoint("TOP", 0, -150)
+flyBtn:SetFrameStrata("HIGH")
+if flyBtn.SetBackdrop then
+	flyBtn:SetBackdrop({
+		bgFile = "Interface\Tooltips\UI-Tooltip-Background", edgeFile = "Interface\Tooltips\UI-Tooltip-Border",
+		tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 },
+	})
+	flyBtn:SetBackdropColor(0.08, 0.04, 0.14, 0.95)
+	flyBtn:SetBackdropBorderColor(0.7, 0.55, 1)
+end
+local flyIcon = flyBtn:CreateTexture(nil, "ARTWORK")
+flyIcon:SetSize(24, 24)
+flyIcon:SetPoint("LEFT", 6, 0)
+flyIcon:SetTexture("Interface\Icons\INV_Misc_Bone_HumanSkull_01")
+local flyText = flyBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+flyText:SetPoint("LEFT", flyIcon, "RIGHT", 6, 0)
+flyText:SetText("¿Una bajada a las Criptas mientras vuelas? |cffffd100Clic|r")
+flyBtn:SetScript("OnClick", function(self)
+	self:Hide()
+	if not F:IsShown() then UI.Toggle() end
+end)
+flyBtn:Hide()
+UI.flyBtn = flyBtn
+
+UI.flying = false
+function UI.CheckFlight()
+	local now = UnitOnTaxi and UnitOnTaxi("player") and true or false
+	if now == UI.flying then return end
+	UI.flying = now
+	if now and opt("flight") and not F:IsShown() and not InCombatLockdown() then
+		flyBtn:Show()
+		sound("click")
+		if C_Timer then C_Timer.After(30, function() flyBtn:Hide() end) end
+	elseif not now then
+		flyBtn:Hide()
+	end
+end
+if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(1, UI.CheckFlight) end

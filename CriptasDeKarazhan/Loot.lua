@@ -273,7 +273,7 @@ function G:Damage(e, dmg)
 	local crit = h.crit > 0 and self.rng(100) <= h.crit
 	if crit then dmg = dmg * 2 end
 	e.hp = e.hp - dmg
-	self:emit("hit", e, crit)
+	self:emit("hit", e, crit, dmg)
 end
 
 function G:OnKill(e)

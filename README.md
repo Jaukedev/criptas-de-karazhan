@@ -8,7 +8,10 @@ Karazhan sala por sala:
 
 Todo pasa dentro del addon, con arte propio.
 
-**Estado: 0.5.0.** Incluye:
+**Estado: 0.6.0.** Incluye:
+- pulido: sonidos del juego, partículas, números de daño, una pausa corta en cada golpe, sombras,
+  enemigos que aparecen y se desvanecen, pausa (P), opciones (sonido, sacudida, modo daltónico,
+  tamaño de ventana, aviso al volar), pistas para la primera vez y un aviso para jugar en los vuelos;
 - un campamento antes de bajar: eliges **raza** (las 8 de WoW, cada una con su aspecto y un rasgo
   racial; por defecto la tuya) y **clase** (Guerrero, Mago, Cazador, Pícaro, Sacerdote; la tuya
   viene abierta, las demás se desbloquean);

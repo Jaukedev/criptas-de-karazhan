@@ -26,7 +26,7 @@ Este documento tiene dos partes:
 | 6 | Progreso entre partidas: guardado, desbloqueos, elegir raza y clase, logros | ✅ |
 | 7 | Mazmorras en equipo (2 a 5 jugadores) | |
 | 8 | Rankings: hermandad, reino y Cripta del Día | |
-| 9 | Pulido: sonido, efectos, menús, opciones, tutorial | |
+| 9 | Pulido: sonido, efectos, menús, opciones, tutorial | ✅ (sin música por bioma, antorchas ni cambio de teclas) |
 | 10 | Lanzamiento 1.0 | |
 
 ### Fase 3: enemigos y biomas

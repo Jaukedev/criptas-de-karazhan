@@ -105,6 +105,11 @@ function M.Init(db)
 	db.ach = db.ach or {}
 	db.beast = db.beast or {}
 	db.races = db.races or {}
+	db.hints = db.hints or {}
+	db.opts = db.opts or {}
+	for k, v in pairs({ sound = true, shake = true, colorblind = false, scale = 1, flight = true }) do
+		if db.opts[k] == nil then db.opts[k] = v end
+	end
 	db.stats = db.stats or {}
 	for _, k in ipairs({ "runs", "kills", "bosses", "relics", "deepest", "dust" }) do db.stats[k] = db.stats[k] or 0 end
 	return db
