@@ -646,8 +646,18 @@ end
 
 -- El paso ------------------------------------------------------------------------------------
 
+-- Graba las teclas de cada paso como tramos [máscara, cuántos pasos]; Choose graba { "c", n }.
+function G:Record(input)
+	local m = (input.up and 1 or 0) + (input.down and 2 or 0) + (input.left and 4 or 0) + (input.right and 8 or 0)
+		+ (input.attack and 16 or 0) + (input.active and 32 or 0) + (input.bomb and 64 or 0)
+	local r = self.rec
+	local last = r[#r]
+	if last and last[1] == m then last[2] = last[2] + 1 else r[#r + 1] = { m, 1 } end
+end
+
 -- input = { up, down, left, right, attack } (attack: se pulsó en este paso)
 function G:Step(input)
+	if self.rec and not self.over then self:Record(input) end -- repetición (Cripta del Día)
 	if self.over or self.choice then return end -- choice: eligiendo mejora (pausa)
 	local dt, h, H, room = E.DT, self.hero, E.HERO, self.room
 	self.time = self.time + dt

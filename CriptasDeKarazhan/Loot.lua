@@ -238,6 +238,7 @@ function G:Choose(n)
 	local i = self.choice and self.choice[n]
 	if not i then return false end
 	local u, h = E.UPGRADES[i], self.hero
+	if self.rec then self.rec[#self.rec + 1] = { "c", n } end
 	E.AddStats(h, u.stats)
 	if u.refill then h.mana = h.maxMana end
 	self.choice = nil

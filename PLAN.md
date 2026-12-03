@@ -25,7 +25,7 @@ Este documento tiene dos partes:
 | 5 | Objetos y botín: drops, cofres, salas especiales, reliquias, objetos activos | ✅ |
 | 6 | Progreso entre partidas: guardado, desbloqueos, elegir raza y clase, logros | ✅ |
 | 7 | Mazmorras en equipo (2 a 5 jugadores) | |
-| 8 | Rankings: hermandad, reino y Cripta del Día | |
+| 8 | Rankings: hermandad, reino y Cripta del Día | ✅ |
 | 9 | Pulido: sonido, efectos, menús, opciones, tutorial | ✅ (sin música por bioma, antorchas ni cambio de teclas) |
 | 10 | Lanzamiento 1.0 | |
 

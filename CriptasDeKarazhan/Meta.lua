@@ -107,7 +107,7 @@ function M.Init(db)
 	db.races = db.races or {}
 	db.hints = db.hints or {}
 	db.opts = db.opts or {}
-	for k, v in pairs({ sound = true, shake = true, colorblind = false, scale = 1, flight = true }) do
+	for k, v in pairs({ sound = true, shake = true, colorblind = false, scale = 1, flight = true, realm = true }) do
 		if db.opts[k] == nil then db.opts[k] = v end
 	end
 	db.stats = db.stats or {}

@@ -350,6 +350,7 @@ end
 
 local game, tiledFor, tiledCleared, lastDust
 local ROBE = { 0.62, 0.4, 0.9 } -- túnica arcana sin clase
+local function serverTime() return GetServerTime and GetServerTime() or time() end
 local parts, floaters, dying = {}, {}, {} -- efectos: partículas, números de daño, enemigos que mueren
 local hitstop, gamePaused = 0, false
 local function opt(k)
@@ -639,7 +640,11 @@ function UI.Draw()
 		end
 		s:SetShown(id ~= nil)
 	end
-	killsText:SetText(("Derrotados %d · Récord: piso %d"):format(g.kills, math.max(ns.db and ns.db.best or 0, g.depth)))
+	if g.mode then
+		killsText:SetText(("%s · puntaje %d"):format(ns.Rank.MODES[g.mode], ns.Rank.Score(g)))
+	else
+		killsText:SetText(("Derrotados %d · Récord: piso %d"):format(g.kills, math.max(ns.db and ns.db.best or 0, g.depth)))
+	end
 	drawMap(g)
 
 	-- elegir mejora al subir de nivel
@@ -820,6 +825,8 @@ local function onEvent(ev)
 	elseif name == "dead" and ns.db then
 		ns.db.runs = ns.db.runs + 1
 		lastDust = ns.Meta.EndRun(ns.db, game)
+		local changed = ns.Rank.Submit(ns.db, game, UnitName and UnitName("player") or "yo", serverTime())
+		if ns.Net then ns.Net.Announce(changed) end
 		if game.depth > ns.db.best then ns.db.best = game.depth end
 	end
 end
@@ -962,11 +969,12 @@ local OPTIONS = {
 	{ id = "shake", name = "Sacudir la pantalla al recibir daño" },
 	{ id = "colorblind", name = "Modo daltónico (nombre sobre los élites)" },
 	{ id = "flight", name = "Sugerir una partida al volar" },
+	{ id = "realm", name = "Ranking del reino (canal oculto)" },
 	{ id = "scale", name = "Tamaño de la ventana" },
 }
 local SCALES = { 0.8, 0.9, 1, 1.15, 1.3 }
 local optPanel = CreateFrame("Frame", nil, menu, "BackdropTemplate")
-optPanel:SetSize(300, 150)
+optPanel:SetSize(300, 172)
 optPanel:SetPoint("CENTER")
 optPanel:SetFrameLevel(menu:GetFrameLevel() + 10)
 optPanel:EnableMouse(true)
@@ -1022,6 +1030,91 @@ optBtn.text = text(optBtn, "GameFontNormalSmall", "LEFT", 0, 0)
 optBtn.text:SetText("Opciones")
 optBtn:SetScript("OnClick", function() refreshOptions(); optPanel:SetShown(not optPanel:IsShown()) end)
 UI.RefreshOptions = refreshOptions
+
+-- Cripta del Día y de la Semana, y el ranking (del reino y de la hermandad; sin ranking mundial)
+local Rank = ns.Rank
+local dayBtn = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+dayBtn:SetSize(118, 24)
+dayBtn:SetPoint("BOTTOMLEFT", 8, 6)
+dayBtn:SetText("Cripta del Día")
+dayBtn:SetScript("OnClick", function() UI.NewGame("day") end)
+hover(dayBtn, function(self) tip(self, "Cripta del Día", "ffd100", "La misma cripta para todos hoy, sin desbloqueos: compite en el ranking del reino y de tu hermandad.", "Tu puntaje se comprueba volviendo a jugar tu partida.") end)
+local weekBtn = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+weekBtn:SetSize(118, 24)
+weekBtn:SetPoint("BOTTOMRIGHT", -8, 6)
+weekBtn:SetText("Cripta Semanal")
+weekBtn:SetScript("OnClick", function() UI.NewGame("week") end)
+hover(weekBtn, function(self) tip(self, "Cripta de la Semana", "ffd100", "La misma cripta para todos esta semana (de lunes a domingo).") end)
+
+local rankPanel = CreateFrame("Frame", nil, menu, "BackdropTemplate")
+rankPanel:SetSize(360, 250)
+rankPanel:SetPoint("CENTER")
+rankPanel:SetFrameLevel(menu:GetFrameLevel() + 10)
+rankPanel:EnableMouse(true)
+if rankPanel.SetBackdrop then
+	rankPanel:SetBackdrop({
+		bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+		tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 },
+	})
+	rankPanel:SetBackdropColor(0.06, 0.04, 0.1, 0.98)
+end
+rankPanel:Hide()
+local rankTab = "day"
+local rankTitle = text(rankPanel, "GameFontNormal", "TOP", 0, -10)
+local rankNote = text(rankPanel, "GameFontDisableSmall", "BOTTOM", 0, 34)
+local rankRows = {}
+for i = 1, Rank.TOP do
+	rankRows[i] = text(rankPanel, "GameFontHighlightSmall", "TOPLEFT", 14, -52 - (i - 1) * 16)
+end
+local OK_ICON = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t"
+local WAIT_ICON = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:12|t"
+function UI.RefreshRanking()
+	if not rankPanel:IsShown() then return end
+	local d = db()
+	local rk = Rank.Init(d, serverTime())
+	local board = rk[rankTab]
+	rankTitle:SetText(rankTab == "guild" and "Hermandad (mejor partida de la temporada)" or Rank.MODES[rankTab])
+	local top = Rank.Top(board)
+	for i, row in ipairs(rankRows) do
+		local r = top[i]
+		if r then
+			local e = r.e
+			local race, class = Meta.RACE[e.race], Meta.CLASS[e.class]
+			local crown = i == 1 and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:12|t " or ""
+			local c = class and class.color or { 1, 1, 1 }
+			row:SetText(("%2d. %s|cff%02x%02x%02x%s|r  %d pts · piso %d · %s %s"):format(i, crown, c[1] * 255, c[2] * 255, c[3] * 255, r.name,
+				e.score, e.depth, race and race.name or "", e.verified and OK_ICON or (rankTab ~= "guild" and WAIT_ICON or "")))
+		else
+			row:SetText(i == 1 and "|cff808080Nadie todavía. ¡Sé el primero!|r" or "")
+		end
+	end
+	rankNote:SetText(rankTab == "guild" and ("La temporada se reinicia cada 30 días. Corona para el primero.")
+		or (OK_ICON .. " verificado volviendo a jugar la partida · " .. WAIT_ICON .. " comprobando"))
+end
+for i, t in ipairs({ { "day", "Día" }, { "week", "Semana" }, { "guild", "Hermandad" } }) do
+	local b = CreateFrame("Button", nil, rankPanel, "UIPanelButtonTemplate")
+	b:SetSize(100, 20)
+	b:SetPoint("TOPLEFT", 14 + (i - 1) * 112, -26)
+	b:SetText(t[2])
+	b:SetScript("OnClick", function() rankTab = t[1]; UI.RefreshRanking() end)
+end
+local rankClose = CreateFrame("Button", nil, rankPanel, "UIPanelButtonTemplate")
+rankClose:SetSize(90, 20)
+rankClose:SetPoint("BOTTOM", 0, 8)
+rankClose:SetText("Cerrar")
+rankClose:SetScript("OnClick", function() rankPanel:Hide() end)
+local rankBtn = CreateFrame("Button", nil, menu)
+rankBtn:SetSize(70, 16)
+rankBtn:SetPoint("TOPLEFT", 82, -10)
+rankBtn.text = text(rankBtn, "GameFontNormalSmall", "LEFT", 0, 0)
+rankBtn.text:SetText("Rankings")
+rankBtn:SetScript("OnClick", function()
+	optPanel:Hide()
+	rankPanel:SetShown(not rankPanel:IsShown())
+	UI.RefreshRanking()
+	if ns.Net then ns.Net.Hello() end
+end)
+UI.rankPanel = rankPanel
 
 function refreshMenu()
 	local d = db()
@@ -1079,11 +1172,19 @@ function UI.Save()
 	if ns.db and game and not game.over then ns.db.save = Meta.Snapshot(game) end
 end
 
-function UI.NewGame()
+-- mode: nil (partida libre), "day" o "week" (misma semilla para todos, sin desbloqueos, se graba)
+function UI.NewGame(mode)
 	menu:Hide()
 	side:Show()
 	gamePaused = false
-	game = E.New(math.random(1, 2147483000), ns.Meta.Options(ns.db or ns.Meta.Init({})))
+	local opts = ns.Meta.Options(ns.db or ns.Meta.Init({}))
+	if mode then
+		local period = ns.Rank.Period(mode, serverTime())
+		game = E.New(ns.Rank.Seed(mode, period), ns.Rank.Options(opts.race, opts.class))
+		game.mode, game.period, game.rec = mode, period, {}
+	else
+		game = E.New(math.random(1, 2147483000), opts)
+	end
 	UI.game = game
 	UI.Save()
 	wipe(queued)

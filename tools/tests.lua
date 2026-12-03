@@ -759,6 +759,161 @@ check("guardado viejo se ignora", Meta.Restore({ version = 0 }), nil)
 saved.hero.hp = -5
 check("copia independiente", g.hero.hp ~= -5, true)
 
+-- ============ fase 8: Cripta del Día, repeticiones verificables y rankings ============
+local Rank, Net = ns.Rank, ns.Net
+local NOW = 1765000000
+_G.GetServerTime = function() return NOW end
+check("misma semilla el mismo día", Rank.Seed("day", Rank.Day(NOW)), Rank.Seed("day", Rank.Day(NOW + 3600)))
+check("otra semilla al día siguiente", Rank.Seed("day", Rank.Day(NOW)) ~= Rank.Seed("day", Rank.Day(NOW) + 1), true)
+check("la semanal es otra", Rank.Seed("week", Rank.Week(NOW)) ~= Rank.Seed("day", Rank.Day(NOW)), true)
+local rt = Rank.Decode(Rank.Encode({ { 0, 5 }, { 25, 600 }, { "c", 2 }, { 127, 1 } }))
+check("codificar y decodificar", rt[2][1] .. "," .. rt[2][2] .. "," .. rt[3][2] .. "," .. rt[4][1], "25,600,2,127")
+check("basura no se decodifica", Rank.Decode("zz.$$;c9"), nil)
+
+-- una Cripta del Día grabada hasta morir
+local function dailyRun(race, class, seedInputs)
+	-- un bot que juega solo con teclas (lo único que guarda la repetición): va al enemigo más
+	-- cercano y pega; con la sala limpia va a la escalera o a una puerta; después de un rato deja
+	-- de pelear para que la partida termine
+	local period = Rank.Day(NOW)
+	local dg = E.New(Rank.Seed("day", period), Rank.Options(race, class))
+	dg.mode, dg.period, dg.rec = "day", period, {}
+	local rr = E.Rng(seedInputs)
+	local doorPick, jitter = nil, 0
+	for step = 1, 60 * 60 * 30 do
+		if dg.over then break end
+		if dg.choice then dg:Choose(rr(3)) end
+		local h, room = dg.hero, dg.room
+		local tx, ty, attack
+		local tired = step > 60 * 60 * 6
+		if not room.cleared and #room.enemies > 0 then
+			local best, bd
+			for _, e in ipairs(room.enemies) do
+				local d = (e.x - h.x) ^ 2 + (e.y - h.y) ^ 2
+				if not bd or d < bd then best, bd = e, d end
+			end
+			tx, ty, attack = best.x, best.y, not tired
+			if tired then tx, ty = h.x, h.y end
+		elseif room.tiles[6][8] == ">" then
+			tx, ty = 7.5, 5.5
+		else
+			if not doorPick or doorPick.room ~= room then
+				local dirs = {}
+				for dir in pairs(room.doors) do
+					local d = E.DIRS[dir]
+					if room.tiles[d.ty][d.tx] == "D" then dirs[#dirs + 1] = dir end
+				end
+				table.sort(dirs)
+				doorPick = { room = room, dir = dirs[rr(#dirs)] }
+			end
+			local d = E.DIRS[doorPick.dir]
+			tx, ty = d.tx - 0.5, d.ty - 0.5
+		end
+		local inp = { attack = attack and step % 10 == 0, active = attack and step % 90 == 0, bomb = step % 1500 == 0 }
+		if jitter > 0 then
+			jitter = jitter - 1
+			inp[({ "up", "down", "left", "right" })[(math.floor(step / 20) % 4) + 1]] = true
+		else
+			if tx > h.x + 0.2 then inp.right = true elseif tx < h.x - 0.2 then inp.left = true end
+			if ty > h.y + 0.2 then inp.down = true elseif ty < h.y - 0.2 then inp.up = true end
+		end
+		local x0, y0 = h.x, h.y
+		dg:Step(inp)
+		dg:Events()
+		if (inp.up or inp.down or inp.left or inp.right) and math.abs(h.x - x0) + math.abs(h.y - y0) < 1e-4 and jitter == 0 and rr(4) == 1 then jitter = 30 end
+	end
+	return dg, period
+end
+local dg, period = dailyRun("orc", "warrior", 5)
+check("la partida terminó", dg.over, true)
+ok(("  bot: piso %d, %d muertes, %d tramos de teclas, %d bytes"):format(dg.depth, dg.kills, #dg.rec, #Rank.Encode(dg.rec)))
+local code = Rank.Encode(dg.rec)
+local v = Rank.Verifier("day", period, "orc", "warrior", code)
+local guard = 0
+while not v:Run(5000) do guard = guard + 1; if guard > 1000 then error("no termina") end end
+check("la repetición da el mismo piso", v.result.depth, dg.depth)
+check("las mismas muertes", v.result.kills, dg.kills)
+check("el mismo puntaje", v.result.score, Rank.Score(dg))
+check("y también muere", v.result.over, true)
+local cheat = Rank.Verifier("day", period, "tauren", "warrior", code)
+while not cheat:Run(5000) do end
+check("con otra raza ya no da igual", cheat.result.score ~= Rank.Score(dg) or cheat.result.depth ~= dg.depth or cheat.result.kills ~= dg.kills or cheat.result.over ~= true, true)
+check("repetición rota", Rank.Verifier("day", period, "orc", "warrior", "x").err ~= nil, true)
+
+-- tablas: mejor por persona, ordenadas, sin las rechazadas
+local board = { list = {} }
+Rank.Put(board, "Ana", { score = 300 })
+Rank.Put(board, "Bea", { score = 500 })
+Rank.Put(board, "Ana", { score = 200 })
+Rank.Put(board, "Cid", { score = 900, verified = false })
+local top = Rank.Top(board)
+check("ordenado", top[1].name .. top[2].name, "BeaAna")
+check("se queda con lo mejor", top[2].e.score, 300)
+check("las tramposas no salen", #top, 2)
+
+-- enviar tu puntaje y verificar el de otro jugador por mensajes de addon
+local sent = {}
+_G.C_ChatInfo = { SendAddonMessage = function(_, msg, kind, target) sent[#sent + 1] = { msg, kind, target } end, RegisterAddonMessagePrefix = function() end }
+_G.IsInGuild = function() return true end
+local ndb = Meta.Init({})
+ns.db = ndb
+Rank.Init(ndb, NOW)
+local changed = Rank.Submit(ndb, dg, "Yo", NOW)
+check("tu puntaje entra al día y a la hermandad", #changed, 2)
+check("y guardas la repetición", ndb.rank.mine.day.code, code)
+Net.Announce(changed)
+local saw
+for _, s in ipairs(sent) do if s[1]:match("^S day") and s[2] == "GUILD" then saw = s[1] end end
+check("se anuncia a la hermandad", saw, Rank.Line("day", period, ndb.rank.mine.day.entry))
+
+-- llega el puntaje honesto de "Otro" y el inflado de "Trampa"
+local og = dailyRun("troll", "rogue", 9)
+local ocode = Rank.Encode(og.rec)
+local oentry = { score = Rank.Score(og), depth = og.depth, kills = og.kills, race = "troll", class = "rogue" }
+Net.OnMessage(Net.PREFIX, Rank.Line("day", period, oentry), "CHANNEL", "Otro-Reino")
+local fake = { score = Rank.Score(og) + 500, depth = og.depth + 5, kills = og.kills, race = "troll", class = "rogue" }
+Net.OnMessage(Net.PREFIX, Rank.Line("day", period, fake), "CHANNEL", "Trampa")
+check("llegan sin verificar", ndb.rank.day.list.Otro.verified, nil)
+local function serve(name, c)
+	sent = {}
+	Net.Tick()
+	local asked
+	for _, s in ipairs(sent) do if s[1]:match("^R day") and s[3] == name then asked = true end end
+	check("pide la repetición a " .. name, asked, true)
+	local n = math.ceil(#c / Net.CHUNK)
+	for i = 1, n do
+		Net.OnMessage(Net.PREFIX, ("P day %d %d %d %s"):format(period, i, n, c:sub((i - 1) * Net.CHUNK + 1, i * Net.CHUNK)), "WHISPER", name)
+	end
+	local guard2 = 0
+	while Net.current do Net.Tick(); guard2 = guard2 + 1; if guard2 > 100000 then error("verificación sin fin") end end
+end
+-- el orden de la cola es por quién llegó primero al top sin verificar
+local first = Net.queue[1] and Net.queue[1].name
+if first == "Trampa" then serve("Trampa", ocode); serve("Otro", ocode) else serve("Otro", ocode); serve("Trampa", ocode) end
+check("el honesto queda verificado", ndb.rank.day.list.Otro.verified, true)
+check("el tramposo queda rechazado", ndb.rank.day.list.Trampa.verified, false)
+local names = {}
+for _, row in ipairs(Rank.Top(ndb.rank.day)) do names[row.name] = true end
+check("el tramposo no sale en el top", names.Trampa, nil)
+check("el honesto sí", names.Otro, true)
+-- pedir tu repetición: te la piden y respondes (sin C_Timer, va directo)
+local savedTimer = _G.C_Timer
+_G.C_Timer = nil
+sent = {}
+Net.OnMessage(Net.PREFIX, ("R day %d"):format(period), "WHISPER", "Otro")
+_G.C_Timer = savedTimer
+local parts = {}
+for _, s in ipairs(sent) do
+	local i, n, part = s[1]:match("^P day %d+ (%d+) (%d+) (.*)$")
+	if i then parts[tonumber(i)] = part end
+end
+check("mandas tu repetición entera", table.concat(parts), code)
+check("H responde con tus puntajes", (function()
+	sent = {}
+	Net.OnMessage(Net.PREFIX, "H", "CHANNEL", "Nuevo")
+	return #sent >= 1 and sent[1][1]:match("^S day") ~= nil
+end)(), true)
+
 -- la interfaz se arma y dibuja sin errores
 ns.UI.Toggle()
 ns.UI.Draw()

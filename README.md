@@ -8,7 +8,11 @@ Karazhan sala por sala:
 
 Todo pasa dentro del addon, con arte propio.
 
-**Estado: 0.6.0.** Incluye:
+**Estado: 0.7.0.** Incluye:
+- **Cripta del Día** y **Cripta de la Semana**: la misma cripta para todos, sin desbloqueos, con
+  ranking del reino (canal oculto, como Asedio) y de la hermandad por temporadas de 30 días. Sin
+  ranking mundial ni nada externo. Cada puntaje ajeno se comprueba volviendo a jugar su repetición
+  (semilla + teclas): si no da lo mismo, queda fuera;
 - pulido: sonidos del juego, partículas, números de daño, una pausa corta en cada golpe, sombras,
   enemigos que aparecen y se desvanecen, pausa (P), opciones (sonido, sacudida, modo daltónico,
   tamaño de ventana, aviso al volar), pistas para la primera vez y un aviso para jugar en los vuelos;
@@ -47,6 +51,8 @@ juego** (un addon nuevo o imágenes nuevas no se cargan con `/reload`).
 
 - `Loot.lua`: niveles, mejoras, botín, cofres, salas especiales, bombas, objetos y reliquias.
 - `Meta.lua`: razas, clases, desbloqueos, logros, bestiario y el guardado de la partida.
+- `Rank.lua`: semillas del día y la semana, puntaje, repeticiones y tablas del ranking.
+- `Net.lua`: los mensajes de addon del ranking (canal oculto del reino y hermandad).
 - `Engine.lua`: el juego en Lua puro, sin API de WoW, determinista (paso fijo de 1/60 s y aleatorio
   con semilla). Genera los pisos, los enemigos y su IA, y lleva colisiones, daño y botín.
 - `UI.lua`: dibuja con texturas reutilizadas del atlas de píxel-art, con el panel lateral, el
