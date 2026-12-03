@@ -8,7 +8,7 @@ Karazhan sala por sala:
 
 Todo pasa dentro del addon, con arte propio.
 
-**Estado: 1.0.1.** Cambios en [CHANGELOG.md](CHANGELOG.md). Incluye:
+**Estado: 1.0.2.** Cambios en [CHANGELOG.md](CHANGELOG.md). Incluye:
 - **Expedición en equipo** (2 a 5 del grupo): todos bajan por la misma cripta, se ven como espectros
   en la misma sala y suman un puntaje de equipo. Solo mensajes de addon al grupo, cada 2 s;
 - **Cripta del Día** y **Cripta de la Semana**: la misma cripta para todos, sin desbloqueos, con
@@ -97,7 +97,7 @@ cd tools/sprites
 go run . ../../CriptasDeKarazhan vista.png          # regenerar el atlas (y una vista previa)
 
 # zip para publicar (lo que está en el último commit)
-git archive --format=zip --prefix=CriptasDeKarazhan/ -o dist/CriptasDeKarazhan-1.0.1.zip HEAD:CriptasDeKarazhan
+git archive --format=zip --prefix=CriptasDeKarazhan/ -o dist/CriptasDeKarazhan-1.0.2.zip HEAD:CriptasDeKarazhan
 ```
 
 ## Licencia

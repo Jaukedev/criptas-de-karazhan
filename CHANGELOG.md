@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.0.2
+- WoW Forever: los personajes tienen nombre y apellido. El addon ahora usa el nombre completo, así
+  reconoce sus propios mensajes y las expediciones y rankings identifican bien a cada uno.
+
 ## 1.0.1
 - Arreglo: en WoW no cargaba la interfaz ("más de 60 upvalues" en UI.lua). Los tests ahora revisan
   los límites del Lua de WoW (60 upvalues y 200 locales por función).

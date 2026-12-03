@@ -20,7 +20,7 @@ N.CHUNK = 220
 N.STEPS_PER_TICK = 600
 
 local function now() return GetServerTime and GetServerTime() or time() end
-local function me() return UnitName and UnitName("player") or "yo" end
+local function me() return C.Me() end
 local function short(name) return name and name:match("^[^-]+") or name end
 
 local function send(msg, kind, target)

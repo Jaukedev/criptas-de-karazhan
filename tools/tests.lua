@@ -1128,3 +1128,15 @@ check("menos de 1 ms por paso", ms < 1, true)
 check("se mide el cuadro en el juego", ns.UI.perf.n > 0, true)
 SlashCmdList.CRIPTASDEKARAZHAN("rendimiento")
 ok("  /karazhan rendimiento responde")
+
+-- WoW Forever: nombre y apellido (el remitente llega "Nombre Apellido"); mi propio aviso no cuenta
+_G.UnitName = function() return "Ana", "Sol" end
+check("me llamo con apellido", ns.Core.Me(), "Ana Sol")
+Party.Open("human", "warrior")
+Party.OnMessage(Party.PREFIX, "J orc hunter", "PARTY", "Ana Sol")
+check("mi propio mensaje no me suma", #Party.lobby.list, 1)
+Party.OnMessage(Party.PREFIX, "J orc hunter", "PARTY", "Beto Paz")
+check("se suma con apellido", Party.lobby.list[2].name, "Beto Paz")
+Party.Start(9)
+check("lista con apellidos", psent[#psent][1], "G 9 Ana Sol:human:warrior,Beto Paz:orc:hunter")
+Party.Leave()

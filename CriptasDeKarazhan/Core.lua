@@ -35,6 +35,15 @@ C.On("PLAYER_LOGIN", function()
 end)
 C.On("PLAYER_LOGOUT", function() if ns.UI then ns.UI.Save() end end)
 
+-- En WoW Forever cada personaje tiene nombre y apellido; el remitente de un mensaje llega así
+function C.Me()
+	if not UnitName then return "yo" end
+	local n, s = UnitName("player")
+	if not n then return "yo" end
+	if s and s ~= "" then return n .. " " .. s end
+	return n
+end
+
 function C.Say(msg)
 	DEFAULT_CHAT_FRAME:AddMessage("|cffb48cffCriptas de Karazhan:|r " .. msg)
 end

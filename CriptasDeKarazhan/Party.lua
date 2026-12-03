@@ -18,8 +18,8 @@ P.PREFIX = "CriptasEQ"
 P.MAX = 5
 P.EVERY = 2 -- segundos entre mensajes (el límite de WoW recarga 1 por segundo)
 
-local function short(name) return name and (Ambiguate and Ambiguate(name, "none") or name:match("^[^-]+")) or name end
-function P.Me() return short(UnitName and UnitName("player") or "yo") end
+local function short(name) return name and name:match("^[^-]+") or name end
+function P.Me() return ns.Core.Me() end
 
 local function channel()
 	if IsInRaid and IsInRaid() then return "RAID" end

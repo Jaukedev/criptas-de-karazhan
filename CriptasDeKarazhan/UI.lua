@@ -861,7 +861,7 @@ local function onEvent(ev)
 	elseif name == "dead" and ns.db then
 		ns.db.runs = ns.db.runs + 1
 		lastDust = ns.Meta.EndRun(ns.db, game)
-		local changed = ns.Rank.Submit(ns.db, game, UnitName and UnitName("player") or "yo", serverTime())
+		local changed = ns.Rank.Submit(ns.db, game, C.Me(), serverTime())
 		if ns.Net then ns.Net.Announce(changed) end
 		if game.depth > ns.db.best then ns.db.best = game.depth end
 	end
