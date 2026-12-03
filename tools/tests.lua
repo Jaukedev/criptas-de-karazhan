@@ -1112,3 +1112,19 @@ Party.OnMessage(Party.PREFIX, "G 77 Caro:troll:rogue,Ana:gnome:mage", "PARTY", "
 check("empieza la de Caro", ns.UI.game.team ~= nil and ns.UI.game.seed, 77)
 check("con mi raza", ns.UI.game.race, "gnome")
 Party.Leave()
+
+-- ============ fase 10: rendimiento ============
+-- 40 enemigos en una sala: cuánto tarda un paso del motor (el intérprete de los tests es más lento que el de WoW)
+local pg2 = E.New(31337)
+pg2.hero.hp, pg2.hero.maxHp = 9999, 9999
+pg2.room.cleared = false
+local kinds = { "skel", "bat", "ghost", "slime", "archer", "hound" }
+for i = 1, 40 do pg2:Mob(kinds[i % 6 + 1], 2 + (i % 10), 2 + math.floor(i / 10)) end
+local t0 = os.clock()
+for i = 1, 600 do pg2:Step({ right = i % 120 < 60, left = i % 120 >= 60, attack = i % 20 == 0 }); pg2.events = {} end
+local ms = (os.clock() - t0) * 1000 / 600
+ok(("  rendimiento: %.3f ms por paso con %d enemigos"):format(ms, #pg2.room.enemies))
+check("menos de 1 ms por paso", ms < 1, true)
+check("se mide el cuadro en el juego", ns.UI.perf.n > 0, true)
+SlashCmdList.CRIPTASDEKARAZHAN("rendimiento")
+ok("  /karazhan rendimiento responde")

@@ -8,7 +8,7 @@ Karazhan sala por sala:
 
 Todo pasa dentro del addon, con arte propio.
 
-**Estado: 0.8.0.** Incluye:
+**Estado: 1.0.0.** Cambios en [CHANGELOG.md](CHANGELOG.md). Incluye:
 - **Expedición en equipo** (2 a 5 del grupo): todos bajan por la misma cripta, se ven como espectros
   en la misma sala y suman un puntaje de equipo. Solo mensajes de addon al grupo, cada 2 s;
 - **Cripta del Día** y **Cripta de la Semana**: la misma cripta para todos, sin desbloqueos, con
@@ -40,9 +40,31 @@ mazmorras en equipo, rankings y el plan de refinamiento.
 - **Abrir:** el botón de la **Sala de Juegos**, compartido con Asedio Arcano y los juegos que
   vengan, o `/karazhan`.
 - **Teclas** (solo con la ventana abierta): WASD o flechas para moverte · Espacio o J para la espada ·
-  Q para el objeto activo · E para poner una bomba · 1, 2 o 3 para elegir mejora · R para volver a
+  Q para el objeto activo · E para poner una bomba · 1, 2 o 3 para elegir mejora · P para pausar · R para volver a
   empezar al morir · Esc para cerrar (la partida espera).
 - En combate de verdad la ventana se cierra sola y el teclado vuelve al juego.
+
+## Guía rápida
+
+1. **El campamento.** Elige tu raza (cada una tiene un rasgo) y tu clase (cada una trae su objeto
+   activo). Pulsa **Bajar** o Espacio.
+2. **Cada sala** se cierra hasta que derrotas a todos. Luego se abren las puertas. En el minimapa,
+   el dorado es tesoro, el verde tienda, el azul santuario y el rojo el jefe.
+3. **Sube de nivel** con la experiencia de cada enemigo y elige 1 de 3 mejoras (1, 2 o 3).
+4. **Cofres.** Los normales dan botín menor. Los cerrados piden una llave y dan una reliquia. Los
+   malditos dan una reliquia pero duelen.
+5. **Maná y objeto activo (Q).** El maná se gana limpiando salas. El arco, la nova, el parpadeo y los
+   demás objetos cuestan maná.
+6. **Bombas (E).** Rompen los muros agrietados: cada piso esconde una sala secreta.
+7. **El jefe** abre la escalera al piso siguiente. Cada 3 pisos cambia el bioma.
+8. **Al caer** ganas polvo arcano para desbloquear clases, mejoras iniciales, salas de desafío y la
+   Bóveda.
+9. **Para competir**: la Cripta del Día y la Semanal son la misma para todos. Mira el ranking del
+   reino y de tu hermandad en «Rankings».
+10. **Expedición**: en grupo, uno la abre desde el campamento y los demás se suman. Bajan todos por
+    la misma cripta y suman un puntaje de equipo.
+
+Si algo va lento, `/karazhan rendimiento` dice cuántos milisegundos tarda cada cuadro.
 
 ## Instalar
 
@@ -55,6 +77,7 @@ juego** (un addon nuevo o imágenes nuevas no se cargan con `/reload`).
 - `Meta.lua`: razas, clases, desbloqueos, logros, bestiario y el guardado de la partida.
 - `Rank.lua`: semillas del día y la semana, puntaje, repeticiones y tablas del ranking.
 - `Net.lua`: los mensajes de addon del ranking (canal oculto del reino y hermandad).
+- `Party.lua`: la expedición en equipo, con mensajes de addon al grupo (1 cada 2 s, dentro del límite de WoW).
 - `Engine.lua`: el juego en Lua puro, sin API de WoW, determinista (paso fijo de 1/60 s y aleatorio
   con semilla). Genera los pisos, los enemigos y su IA, y lleva colisiones, daño y botín.
 - `UI.lua`: dibuja con texturas reutilizadas del atlas de píxel-art, con el panel lateral, el
@@ -72,6 +95,9 @@ go run . ../../CriptasDeKarazhan ../tests.lua      # tests del motor y la interf
 
 cd tools/sprites
 go run . ../../CriptasDeKarazhan vista.png          # regenerar el atlas (y una vista previa)
+
+# zip para publicar (lo que está en el último commit)
+git archive --format=zip --prefix=CriptasDeKarazhan/ -o dist/CriptasDeKarazhan-1.0.0.zip HEAD:CriptasDeKarazhan
 ```
 
 ## Licencia

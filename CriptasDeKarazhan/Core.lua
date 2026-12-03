@@ -41,4 +41,12 @@ end
 
 SLASH_CRIPTASDEKARAZHAN1 = "/karazhan"
 SLASH_CRIPTASDEKARAZHAN2 = "/criptas"
-SlashCmdList.CRIPTASDEKARAZHAN = function() ns.UI.Toggle() end
+SlashCmdList.CRIPTASDEKARAZHAN = function(arg)
+	if arg and arg:lower():match("^rend") then
+		local p = ns.UI.perf
+		if p.n == 0 then C.Say("abre la ventana y juega un rato para medir.") return end
+		C.Say(("%.2f ms por cuadro en promedio, %.2f el peor (%d cuadros)."):format(p.total / p.n, p.worst, p.n))
+		return
+	end
+	ns.UI.Toggle()
+end

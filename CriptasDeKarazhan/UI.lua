@@ -1357,9 +1357,13 @@ function UI.Bind(on)
 	SetOverrideBindingClick(keyBtn, true, "ESCAPE", "CriptasDeKarazhanKeys", "ESCAPE")
 end
 
+-- /karazhan rendimiento: cuánto tarda cada cuadro (motor + dibujo), medido con debugprofilestop
+UI.perf = { n = 0, total = 0, worst = 0 }
+local clock = debugprofilestop or function() return os.clock() * 1000 end
 local acc = 0
 F:SetScript("OnUpdate", function(_, dt)
 	if not game then UI.Bind(not InCombatLockdown()); return end
+	local t0 = clock()
 	dt = math.min(dt, 0.25)
 	-- por si no llega el "soltar" de una tecla
 	for a, key in pairs(heldKey) do
@@ -1383,6 +1387,8 @@ F:SetScript("OnUpdate", function(_, dt)
 		end
 	end
 	UI.Draw()
+	local p, ms = UI.perf, clock() - t0
+	p.n, p.total, p.worst = p.n + 1, p.total + ms, math.max(p.worst, ms)
 	UI.Bind(not InCombatLockdown())
 end)
 

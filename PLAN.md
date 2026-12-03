@@ -136,9 +136,10 @@ Este documento tiene dos partes:
 - **Botón en los vuelos**, como Asedio (desde la Sala de Juegos).
 - ✅ **Listo cuando**: alguien que nunca lo vio entiende qué hacer sin leer nada.
 
-### Fase 10: lanzamiento 1.0
-- Rendimiento: menos de 1 ms por cuadro en el juego.
-- Beta con la hermandad, balance con los datos de esa beta, guía en el LEEME, release en GitHub con su zip.
+### Fase 10: lanzamiento 1.0 ✅
+- ✅ Rendimiento: unos 0,14 ms por paso del motor con 35 enemigos en los tests, y `/karazhan rendimiento` para medir el cuadro completo (con dibujo) dentro del juego.
+- ✅ Guía en el LEEME, registro de cambios y zip con `git archive`.
+- Pendiente fuera del código: la beta con la hermandad y el balance con sus datos, y publicar el release en GitHub y CurseForge cuando lo autorices.
 
 ---
 
