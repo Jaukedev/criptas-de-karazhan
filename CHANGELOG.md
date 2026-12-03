@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.1.0
+- Aviso de versión nueva: los juegos de la Sala de Juegos cuentan su versión a tu hermandad y tu
+  grupo; si alguien tiene una más nueva te avisa en el chat y en el menú (un addon no puede
+  actualizarse solo).
+
 ## 1.0.2
 - WoW Forever: los personajes tienen nombre y apellido. El addon ahora usa el nombre completo, así
   reconoce sus propios mensajes y las expediciones y rankings identifican bien a cada uno.

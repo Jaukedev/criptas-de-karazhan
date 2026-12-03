@@ -1428,6 +1428,7 @@ end
 if _G.SalaDeJuegos then
 	SalaDeJuegos.Register({
 		id = "criptas", name = "Criptas de Karazhan", icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+		addon = "CriptasDeKarazhan", url = "github.com/Jaukedev/criptas-de-karazhan/releases",
 		desc = "Roguelite: baja sala por sala por las criptas sin fondo",
 		open = function() if not F:IsShown() then UI.Toggle() end end,
 		store = function() return ns.db end,
