@@ -41,6 +41,12 @@ var palette = map[byte]color.RGBA{
 	'b': {60, 140, 230, 255}, 'B': {140, 200, 255, 255}, // arcano azul
 	'w': {34, 58, 104, 255}, 'a': {56, 96, 156, 255}, 'A': {120, 170, 220, 255}, // agua
 	'F': {240, 140, 40, 255}, 'Z': {255, 220, 120, 255}, // fuego
+	'P': {196, 196, 202, 255}, 'X': {238, 238, 242, 255}, 'M': {118, 118, 128, 255}, // túnica neutra (se tiñe con el color de la clase)
+	's': {176, 146, 214, 255}, 'S': {128, 98, 168, 255}, // piel de elfo de la noche
+	't': {118, 168, 84, 255}, 'T': {80, 122, 56, 255}, // orco
+	'j': {170, 180, 166, 255}, 'J': {118, 128, 116, 255}, // no-muerto
+	'd': {150, 108, 74, 255}, 'H': {106, 74, 50, 255}, // tauren
+	'l': {96, 150, 180, 255}, 'K': {62, 104, 134, 255}, // trol
 }
 
 // ---- el arte ----------------------------------------------------------------------------------
@@ -730,13 +736,10 @@ type sprite struct {
 }
 
 func sprites() []sprite {
-	return []sprite{
+	return append(heroFrames(), []sprite{
 		{"floor1", floor1}, {"floor2", floor2}, {"wall", wall}, {"pillar", pillar},
 		{"doorH", doorH}, {"doorV", transpose(doorH)}, {"openH", openH}, {"openV", transpose(openH)},
 		{"stairs", stairs},
-		{"heroDown1", join(heroDownBody, legsA)}, {"heroDown2", join(heroDownBody, legsB)},
-		{"heroUp1", join(heroUpBody, legsA)}, {"heroUp2", join(heroUpBody, legsB)},
-		{"heroSide1", join(heroSideBody, sideLegsA)}, {"heroSide2", join(heroSideBody, sideLegsB)},
 		{"slime1", slime1}, {"slime2", slime2},
 		{"skel1", join(skelBody, skelLegsA)}, {"skel2", join(skelBody, skelLegsB)},
 		{"bat1", bat1}, {"bat2", bat2},
@@ -752,7 +755,7 @@ func sprites() []sprite {
 		{"chest", chest}, {"chestOpen", chestOpen}, {"chestLocked", overlay(chest, padlock)},
 		{"chestCursed", swap(chest, map[byte]byte{'o': 'V', 'O': 'x', 'i': 'v', 'y': 'r', 'Y': 'm'})},
 		{"altar", altar}, {"wallCracked", overlay(wall, crack)},
-	}
+	}...)
 }
 
 func check(sp sprite) {
@@ -863,4 +866,118 @@ func must(err error) {
 		fmt.Println("FALLA:", err)
 		os.Exit(1)
 	}
+}
+
+// ---- fase 6: razas y clases ----------------------------------------------------------------------
+// El héroe se dibuja en dos capas: la túnica en gris (el juego la tiñe con el color de la clase) y el
+// cuerpo con la piel y los rasgos de la raza.
+
+func robeLayer(s []string) []string {
+	return mapPixels(s, func(c byte) byte {
+		switch c {
+		case 'p':
+			return 'P'
+		case 'q':
+			return 'X'
+		case 'Q':
+			return 'M'
+		}
+		return '.'
+	})
+}
+
+func bodyLayer(s []string) []string {
+	return mapPixels(s, func(c byte) byte {
+		if c == 'p' || c == 'q' || c == 'Q' {
+			return '.'
+		}
+		return c
+	})
+}
+
+func mapPixels(s []string, f func(byte) byte) []string {
+	out := make([]string, N)
+	for y, row := range s {
+		b := []byte(row)
+		for x := range b {
+			b[x] = f(b[x])
+		}
+		out[y] = string(b)
+	}
+	return out
+}
+
+// outer deja solo lo que asoma por los lados de la cabeza (orejas, cuernos, trenzas): lo que se ve
+// de espaldas
+func outer(s []string) []string {
+	out := make([]string, N)
+	for y, row := range s {
+		b := []byte(row)
+		for x := range b {
+			if x >= 5 && x <= 10 {
+				b[x] = '.'
+			}
+		}
+		out[y] = string(b)
+	}
+	return out
+}
+
+type race struct {
+	id         string
+	skin       map[byte]byte
+	down, side []string
+}
+
+var races = []race{
+	{"human", nil, blank(nil), blank(nil)},
+	{"dwarf", nil,
+		blank(map[int]string{7: ".....nnnnnn.....", 8: "......nnnn......", 9: ".......nn......."}),
+		blank(map[int]string{7: ".......nnnn.....", 8: "........nnn....."})},
+	{"nightelf", map[byte]byte{'c': 's', 'C': 'S'},
+		blank(map[int]string{3: ".s............s.", 4: "..s..........s.."}),
+		blank(map[int]string{3: ".s..............", 4: "..s............."})},
+	{"gnome", nil,
+		blank(map[int]string{4: "..R..........R..", 5: "..RR........RR.."}),
+		blank(map[int]string{4: "..R.............", 5: "..RR............"})},
+	{"orc", map[byte]byte{'c': 't', 'C': 'T'},
+		blank(map[int]string{7: "......W..W......"}),
+		blank(map[int]string{7: "..........W....."})},
+	{"undead", map[byte]byte{'c': 'j', 'C': 'J'},
+		blank(map[int]string{5: "......y..y......"}),
+		blank(map[int]string{5: "........y......."})},
+	{"tauren", map[byte]byte{'c': 'd', 'C': 'H'},
+		blank(map[int]string{0: "..uu........uu..", 1: "...u........u..."}),
+		blank(map[int]string{0: "....uu..........", 1: "....u..........."})},
+	{"troll", map[byte]byte{'c': 'l', 'C': 'K'},
+		blank(map[int]string{3: ".l............l.", 4: "..l..........l..", 7: "......W..W......"}),
+		blank(map[int]string{3: ".l..............", 4: "..l.............", 7: "..........W....."})},
+}
+
+func heroFrames() []sprite {
+	frames := []struct {
+		name string
+		art  []string
+		view byte
+	}{
+		{"Down1", join(heroDownBody, legsA), 'd'}, {"Down2", join(heroDownBody, legsB), 'd'},
+		{"Up1", join(heroUpBody, legsA), 'u'}, {"Up2", join(heroUpBody, legsB), 'u'},
+		{"Side1", join(heroSideBody, sideLegsA), 's'}, {"Side2", join(heroSideBody, sideLegsB), 's'},
+	}
+	var out []sprite
+	for _, f := range frames {
+		out = append(out, sprite{"robe" + f.name, robeLayer(f.art)})
+	}
+	for _, r := range races {
+		for _, f := range frames {
+			feat := r.down
+			if f.view == 'u' {
+				feat = outer(r.down)
+			} else if f.view == 's' {
+				feat = r.side
+			}
+			out = append(out, sprite{r.id + f.name, overlay(swap(bodyLayer(f.art), r.skin), feat)})
+		}
+	}
+	return out
 }

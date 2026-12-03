@@ -67,8 +67,11 @@ E.ACTIVES = {
 	nova = { name = "Nova de Escarcha", cost = 3, icon = "Spell_Frost_FrostArmor02", text = "Congela y daña a los cercanos" },
 	blink = { name = "Parpadeo", cost = 2, icon = "Spell_Nature_Cyclone", text = "Te teletransporta 3 casillas" },
 	shield = { name = "Escudo de Luz", cost = 3, icon = "spell_holy_sealofsacrifice", text = "2,5 s sin recibir daño" },
+	charge = { name = "Carga", cost = 2, icon = "Ability_Rogue_Sprint", text = "Embistes 4 casillas dañando a quien toques (3 de daño)" },
+	vanish = { name = "Esfumarse", cost = 2, icon = "Spell_Shadow_Charm", text = "2 s invisible: no te tocan" },
+	heal = { name = "Sanación", cost = 3, icon = "Spell_Holy_Resurrection", text = "Curas 1 corazón" },
 }
-E.ACTIVE_LIST = { "bow", "nova", "blink", "shield" }
+E.ACTIVE_LIST = { "bow", "nova", "blink", "shield", "charge", "vanish", "heal" }
 
 -- Reliquias. rarity 1..5 · stats (ver E.AddStats) · flag: efecto especial · set: conjunto
 E.RELICS = {
@@ -149,7 +152,8 @@ end
 function G:RandomRelic()
 	local h, pool, total = self.hero, {}, 0
 	for _, r in ipairs(E.RELICS) do
-		if not h.owned[r.id] and not self.placed[r.id] then
+		local locked = r.rarity >= 4 and self.unlocks and not self.unlocks.vault -- épicas y legendarias: Bóveda
+		if not h.owned[r.id] and not self.placed[r.id] and not locked then
 			local w = E.RARITY[r.rarity].weight * (r.rarity >= 3 and (1 + h.luck / 40) or 1)
 			pool[#pool + 1], total = { r.id, w }, total + w
 		end
@@ -209,6 +213,7 @@ end
 -- Experiencia y subida de nivel: el juego se pausa hasta elegir 1 de 3 mejoras.
 function G:GainXp(n)
 	local h = self.hero
+	n = n * (self.xpRate or 1)
 	h.xp = h.xp + n
 	while h.xp >= E.XpNeed(h.level) do
 		h.xp = h.xp - E.XpNeed(h.level)
@@ -273,6 +278,7 @@ end
 
 function G:OnKill(e)
 	local h, M = self.hero, E.MOBS[e.kind]
+	if e.boss then self.bossKills = (self.bossKills or 0) + 1 end
 	if h.has.manaOnKill then h.mana = min(h.maxMana, h.mana + 1) end
 	if h.steal > 0 and self.rng(100) <= h.steal then h.hp = min(h.maxHp, h.hp + 1) end
 	if h.has.chain and not e.chained then
@@ -422,6 +428,27 @@ function G:UseActive(id)
 		return false
 	elseif id == "shield" then
 		h.invuln, h.shield = max(h.invuln, 2.5), 2.5
+	elseif id == "vanish" then
+		h.invuln, h.vanish = max(h.invuln, 2), 2
+	elseif id == "heal" then
+		if h.hp >= h.maxHp then return false end
+		h.hp = min(h.maxHp, h.hp + 2)
+		self:emit("heal")
+	elseif id == "charge" then
+		local hit = {}
+		for _ = 1, 16 do
+			if self:Blocked(h.x + h.fx * 0.25, h.y + h.fy * 0.25, h.half, h) then break end
+			h.x, h.y = h.x + h.fx * 0.25, h.y + h.fy * 0.25
+			for _, e in ipairs(self.room.enemies) do
+				if not hit[e] and e.hp > 0 and E.Overlap(h.x, h.y, h.half + 0.2, h.half + 0.2, e.x, e.y, e.half, e.half) then
+					hit[e] = true
+					self:Damage(e, 3)
+					e.stun, e.kx, e.ky = 0.5, h.fx * 6, h.fy * 6
+				end
+			end
+		end
+		h.invuln = max(h.invuln, 0.4)
+		self:emit("charge")
 	end
 	return true
 end
@@ -488,6 +515,10 @@ function G:StepLoot(dt)
 	if h.shield then
 		h.shield = h.shield - dt
 		if h.shield <= 0 then h.shield = nil end
+	end
+	if h.vanish then
+		h.vanish = h.vanish - dt
+		if h.vanish <= 0 then h.vanish = nil end
 	end
 	for _, e in ipairs(room.enemies) do
 		if e.frozen and e.stun <= 0 then e.frozen = nil end

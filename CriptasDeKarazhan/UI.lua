@@ -348,7 +348,8 @@ end
 
 -- Dibujo ------------------------------------------------------------------------------------
 
-local game, tiledFor, tiledCleared
+local game, tiledFor, tiledCleared, lastDust
+local ROBE = { 0.62, 0.4, 0.9 } -- túnica arcana sin clase
 local input = {}
 local queued = {} -- teclas de un toque (espada, objeto, bomba) hasta el próximo paso
 local fade, shake, bannerFor = 0, 0, 0
@@ -537,8 +538,14 @@ function UI.Draw()
 	-- el héroe parpadea mientras es invulnerable
 	if not (h.invuln > 0 and floor(h.invuln * 12) % 2 == 0) then
 		local step = h.moving and (floor(h.walk * 8) % 2 + 1) or 1
-		local name = h.fy == 1 and "heroDown" or h.fy == -1 and "heroUp" or "heroSide"
-		sprite(name .. step, h.x, h.y - 0.12, 1, h.fx == -1)
+		local view = h.fy == 1 and "Down" or h.fy == -1 and "Up" or "Side"
+		local race = ns.Meta.RACE[g.race or "human"] or ns.Meta.RACES[1]
+		local size = race.size or 1
+		local c = g.class and ns.Meta.CLASS[g.class] and ns.Meta.CLASS[g.class].color or ROBE
+		local y = h.y - 0.12 - (size - 1) * 0.3
+		sprite("robe" .. view .. step, h.x, y, size, h.fx == -1):SetVertexColor(c[1], c[2], c[3])
+		local body = sprite(race.id .. view .. step, h.x, y, size, h.fx == -1)
+		if h.vanish then body:SetAlpha(0.35); pool[used - 1]:SetAlpha(0.35) end
 	end
 	local sx, sy = g:SwordBox()
 	if sx then
@@ -563,7 +570,7 @@ function UI.Draw()
 	manaFill:SetWidth(math.max(1, (SIDE - 4) * math.min(1, h.mana / h.maxMana)))
 	manaText:SetText(("Maná %d/%d"):format(h.mana, h.maxMana))
 	xpFill:SetWidth(math.max(1, (SIDE - 4) * h.xp / E.XpNeed(h.level)))
-	levelText:SetText(("Nivel %d  |cff999999%d/%d px|r"):format(h.level, h.xp, E.XpNeed(h.level)))
+	levelText:SetText(("Nivel %d  |cff999999%d/%d px|r"):format(h.level, floor(h.xp), E.XpNeed(h.level)))
 	if activeSlot.id ~= h.active then
 		activeSlot.id = h.active
 		local A = h.active and E.ACTIVES[h.active]
@@ -603,7 +610,7 @@ function UI.Draw()
 	msg:SetShown(g.over or paused)
 	cardTitle:SetShown(g.choice ~= nil and not paused)
 	if g.over then
-		msg:SetText(("Caíste en el piso %d\n\n|cffffffffR para volver a bajar|r"):format(g.depth))
+		msg:SetText(("Caíste en el piso %d\n|cffb48cff+%d de polvo arcano|r\n\n|cffffffffR para volver al campamento|r"):format(g.depth, lastDust or 0))
 	elseif paused then
 		msg:SetText("En combate: la cripta espera")
 	end
@@ -620,6 +627,10 @@ end
 
 local function onEvent(ev)
 	local name = ev[1]
+	if ns.db then
+		for _, a in ipairs(ns.Meta.OnEvent(ns.db, game, ev)) do say(("|cffffd100Logro: %s|r\n%s"):format(a.name, a.text), 2.5) end
+	end
+	if name == "room" or name == "floor" then UI.Save() end
 	if name == "room" then fade = 0.25
 	elseif name == "floor" then fade = 0.25; say(ev[3] and ("Piso %d\n|cffd0b0ff%s|r"):format(ev[2], ev[3]) or ("Piso %d"):format(ev[2]), 2.2)
 	elseif name == "boss" then say(ev[2], 1.8)
@@ -637,13 +648,205 @@ local function onEvent(ev)
 	elseif name == "pickup" and ev[2].kind == "active" then say(("|cffffd100%s|r (Q)"):format(E.ACTIVES[ev[2].id].name), 2)
 	elseif name == "dead" and ns.db then
 		ns.db.runs = ns.db.runs + 1
+		lastDust = ns.Meta.EndRun(ns.db, game)
 		if game.depth > ns.db.best then ns.db.best = game.depth end
 	end
 end
 
+-- El campamento: elegir raza y clase, gastar polvo arcano, ver logros y bestiario ------------------
+
+local Meta = ns.Meta
+local menu = CreateFrame("Frame", nil, board)
+menu:SetAllPoints()
+menu:SetFrameLevel(board:GetFrameLevel() + 20)
+menu:EnableMouse(true)
+menu:Hide()
+local menuBg = menu:CreateTexture(nil, "BACKGROUND")
+menuBg:SetAllPoints()
+menuBg:SetColorTexture(0.04, 0.03, 0.07, 0.96)
+local function text(parent, font, point, x, y)
+	local s = parent:CreateFontString(nil, "OVERLAY", font)
+	s:SetPoint(point, x, y)
+	s:SetJustifyH(point:find("LEFT") and "LEFT" or "CENTER")
+	return s
+end
+local menuTitle = text(menu, "GameFontNormalLarge", "TOP", 0, -8)
+menuTitle:SetText("El campamento")
+local dustText = text(menu, "GameFontHighlight", "TOPRIGHT", -10, -10)
+local raceText = text(menu, "GameFontHighlightSmall", "TOP", 0, -100)
+local classText = text(menu, "GameFontHighlightSmall", "TOP", 0, -168)
+
+local db = function() return ns.db or Meta.Init({}) end
+local refreshMenu
+
+local function hover(b, f)
+	b:EnableMouse(true)
+	b:SetScript("OnEnter", f)
+	b:SetScript("OnLeave", hideTip)
+end
+
+local raceBtns = {}
+for i, r in ipairs(Meta.RACES) do
+	local b = CreateFrame("Button", nil, menu)
+	b:SetSize(50, 56)
+	b:SetPoint("TOPLEFT", 22 + (i - 1) * 56, -32)
+	b.sel = b:CreateTexture(nil, "BACKGROUND")
+	b.sel:SetAllPoints()
+	b.sel:SetColorTexture(1, 0.82, 0, 0.25)
+	b.robe = b:CreateTexture(nil, "ARTWORK")
+	b.robe:SetSize(44, 44)
+	b.robe:SetPoint("TOP", 0, -2)
+	setSprite(b.robe, "robeDown1")
+	b.body = b:CreateTexture(nil, "OVERLAY")
+	b.body:SetAllPoints(b.robe)
+	setSprite(b.body, r.id .. "Down1")
+	local name = text(b, "GameFontHighlightSmall", "BOTTOM", 0, 0)
+	name:SetText(r.name)
+	name:SetWidth(56)
+	name:SetHeight(10)
+	b:SetScript("OnClick", function() db().race = r.id; refreshMenu() end)
+	hover(b, function(self) tip(self, r.name, "ffd100", r.text) end)
+	raceBtns[i] = b
+end
+
+local classBtns = {}
+for i, c in ipairs(Meta.CLASSES) do
+	local b = CreateFrame("Button", nil, menu)
+	b:SetSize(40, 40)
+	b:SetPoint("TOP", (i - 3) * 56, -122)
+	b.sel = b:CreateTexture(nil, "BACKGROUND")
+	b.sel:SetPoint("TOPLEFT", -3, 3)
+	b.sel:SetPoint("BOTTOMRIGHT", 3, -3)
+	b.sel:SetColorTexture(c.color[1], c.color[2], c.color[3], 0.9)
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetAllPoints()
+	b.icon:SetTexture("Interface\\Icons\\" .. c.icon)
+	b.lock = text(b, "NumberFontNormal", "BOTTOMRIGHT", 0, 1)
+	b:SetScript("OnClick", function()
+		local d = db()
+		if Meta.ClassOpen(d, c.id) then d.class = c.id; refreshMenu() end
+	end)
+	hover(b, function(self)
+		local d = db()
+		local A = E.ACTIVES[c.active]
+		tip(self, c.name, "ffd100", c.text, Meta.ClassOpen(d, c.id) and ("Empieza con " .. A.name) or ("Se desbloquea con %d de polvo arcano"):format(Meta.UNLOCK[c.id].cost))
+	end)
+	classBtns[i] = b
+end
+
+local unlockTitle = text(menu, "GameFontNormalSmall", "TOPLEFT", 12, -178)
+unlockTitle:SetText("Desbloqueos (clic para comprar)")
+local unlockBtns = {}
+for i, u in ipairs(Meta.UNLOCKS) do
+	local b = CreateFrame("Button", nil, menu)
+	b:SetSize(226, 15)
+	b:SetPoint("TOPLEFT", 12 + floor((i - 1) / 7) * 234, -192 - ((i - 1) % 7) * 15)
+	b.text = text(b, "GameFontHighlightSmall", "LEFT", 0, 0)
+	b:SetScript("OnClick", function() if Meta.Buy(db(), u.id) then refreshMenu() end end)
+	hover(b, function(self) tip(self, u.name, "b48cff", u.text, ("Cuesta %d de polvo arcano"):format(u.cost)) end)
+	unlockBtns[i] = b
+end
+
+local achBtn = CreateFrame("Button", nil, menu)
+achBtn:SetSize(150, 16)
+achBtn:SetPoint("BOTTOMLEFT", 12, 34)
+achBtn.text = text(achBtn, "GameFontNormalSmall", "LEFT", 0, 0)
+hover(achBtn, function(self)
+	local d = db()
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(("Logros (+%d de polvo cada uno)"):format(Meta.ACH_DUST))
+	for _, a in ipairs(Meta.ACHIEVEMENTS) do
+		local done = d.ach[a.id]
+		GameTooltip:AddDoubleLine(a.name, a.text, done and 0.3 or 0.6, done and 1 or 0.6, done and 0.3 or 0.6, 0.8, 0.8, 0.8)
+	end
+	GameTooltip:Show()
+end)
+local beastBtn = CreateFrame("Button", nil, menu)
+beastBtn:SetSize(150, 16)
+beastBtn:SetPoint("BOTTOMLEFT", 170, 34)
+beastBtn.text = text(beastBtn, "GameFontNormalSmall", "LEFT", 0, 0)
+beastBtn.text:SetText("Bestiario")
+hover(beastBtn, function(self)
+	local d = db()
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText("Bestiario")
+	for kind, m in pairs(E.MOBS) do
+		local b = d.beast[kind]
+		if b then GameTooltip:AddDoubleLine(m.name, ("visto %d · derrotado %d"):format(b.seen, b.kills), 1, 1, 1, 0.7, 0.7, 0.7)
+		else GameTooltip:AddDoubleLine("???", "sin ver", 0.5, 0.5, 0.5, 0.5, 0.5, 0.5) end
+	end
+	GameTooltip:Show()
+end)
+local statsText = text(menu, "GameFontDisableSmall", "BOTTOMRIGHT", -12, 37)
+
+local go = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+go:SetSize(220, 24)
+go:SetPoint("BOTTOM", 0, 6)
+go:SetText("Bajar a las criptas (Espacio)")
+go:SetScript("OnClick", function() UI.NewGame() end)
+
+function refreshMenu()
+	local d = db()
+	if not Meta.ClassOpen(d, d.class) then d.class = d.realClass end
+	local opts = Meta.Options(d)
+	local race, class = Meta.RACE[opts.race], Meta.CLASS[opts.class]
+	dustText:SetText(("|cffb48cffPolvo arcano: %d|r"):format(d.dust))
+	for i, b in ipairs(raceBtns) do
+		local r = Meta.RACES[i]
+		b.sel:SetShown(r.id == opts.race)
+		b.robe:SetVertexColor(class.color[1], class.color[2], class.color[3])
+	end
+	raceText:SetText(("|cffffd100%s|r · %s"):format(race.name, race.text))
+	for i, b in ipairs(classBtns) do
+		local c = Meta.CLASSES[i]
+		local open = Meta.ClassOpen(d, c.id)
+		b.sel:SetShown(c.id == opts.class)
+		b.icon:SetDesaturated(not open)
+		b.lock:SetText(open and "" or Meta.UNLOCK[c.id].cost)
+	end
+	classText:SetText(("|cffffd100%s|r · %s"):format(class.name, class.text))
+	for i, b in ipairs(unlockBtns) do
+		local u = Meta.UNLOCKS[i]
+		local owned = d.unlocks[u.id] or (u.class and u.id == d.realClass)
+		local color = owned and "|cff1eff00" or d.dust >= u.cost and "|cffffffff" or "|cff808080"
+		b.text:SetText(("%s%s|r  %s"):format(color, u.name, owned and "· tuyo" or ("(" .. u.cost .. ")")))
+	end
+	local n = 0
+	for _ in pairs(d.ach) do n = n + 1 end
+	achBtn.text:SetText(("Logros %d/%d"):format(n, #Meta.ACHIEVEMENTS))
+	local goal = Meta.NextGoal(d)
+	statsText:SetText(("Partidas %d · Piso más hondo %d%s"):format(d.stats.runs, d.stats.deepest,
+		goal and (" · Próximo: " .. goal.name) or ""))
+end
+
+function UI.ShowMenu()
+	game = nil
+	UI.game = nil
+	if ns.db then ns.db.save = nil end
+	side:Hide()
+	shade:Hide()
+	msg:Hide()
+	for _, c in ipairs(cards) do c:Hide() end
+	cardTitle:Hide()
+	bossBg:Hide(); bossFill:Hide(); bossName:Hide()
+	for i = 1, #pool do pool[i]:Hide() end
+	for i = 1, #icons do icons[i]:Hide() end
+	for i = 1, #labels do labels[i]:Hide() end
+	refreshMenu()
+	menu:Show()
+end
+
+-- Guardar la partida a medias (al cambiar de sala, al cerrar la ventana y al salir del juego)
+function UI.Save()
+	if ns.db and game and not game.over then ns.db.save = Meta.Snapshot(game) end
+end
+
 function UI.NewGame()
-	game = E.New(math.random(1, 2147483000))
+	menu:Hide()
+	side:Show()
+	game = E.New(math.random(1, 2147483000), ns.Meta.Options(ns.db or ns.Meta.Init({})))
 	UI.game = game
+	UI.Save()
 	wipe(queued)
 	tiledFor = nil
 	for _, ev in ipairs(game:Events()) do onEvent(ev) end
@@ -654,7 +857,7 @@ end
 -- combate, como Asedio. Se sueltan al cerrar y antes del combate.
 local KEYS = {
 	W = "up", UP = "up", S = "down", DOWN = "down", A = "left", LEFT = "left", D = "right", RIGHT = "right",
-	SPACE = "attack", J = "attack", R = "restart", Q = "active", E = "bomb",
+	SPACE = "attack", J = "attack", ENTER = "attack", R = "restart", Q = "active", E = "bomb",
 	["1"] = "choose", ["2"] = "choose", ["3"] = "choose",
 }
 local keyBtn = CreateFrame("Button", "CriptasDeKarazhanKeys", UIParent)
@@ -666,12 +869,16 @@ function UI.Press(key, down)
 	if key == "ESCAPE" then if down then F:Hide() end return end
 	local a = KEYS[key]
 	if not a then return end
+	if menu:IsShown() then
+		if down and (a == "attack" or key == "ENTER") then UI.NewGame() end
+		return
+	end
 	if a == "attack" or a == "active" or a == "bomb" then
 		if down then queued[a] = true end
 	elseif a == "choose" then
 		if down and game then game:Choose(tonumber(key)) end
 	elseif a == "restart" then
-		if down and game and game.over then UI.NewGame() end
+		if down and game and game.over then UI.ShowMenu() end
 	else
 		input[a] = down or nil
 		heldKey[a] = down and key or nil
@@ -690,7 +897,7 @@ end
 
 local acc = 0
 F:SetScript("OnUpdate", function(_, dt)
-	if not game then return end
+	if not game then UI.Bind(not InCombatLockdown()); return end
 	dt = math.min(dt, 0.25)
 	-- por si no llega el "soltar" de una tecla
 	for a, key in pairs(heldKey) do
@@ -717,9 +924,14 @@ F:SetScript("OnShow", function()
 		F:ClearAllPoints()
 		F:SetPoint(w[1], UIParent, w[2], w[3], w[4])
 	end
-	if not game then UI.NewGame() end
+	if not game then
+		game = ns.db and ns.Meta.Restore(ns.db.save)
+		UI.game = game
+		if game then tiledFor = nil else UI.ShowMenu() end
+	end
 end)
 F:SetScript("OnHide", function()
+	UI.Save()
 	UI.Bind(false)
 	wipe(input)
 	wipe(heldKey)

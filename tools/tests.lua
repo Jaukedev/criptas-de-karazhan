@@ -641,10 +641,131 @@ for seed = 1, 30 do
 end
 ok("30 partidas al azar por todos los biomas sin errores")
 
+-- ============ fase 6: razas, clases, progreso entre partidas y guardado ============
+local Meta = ns.Meta
+check("8 razas", #Meta.RACES, 8)
+for _, rc in ipairs(Meta.RACES) do
+	for _, v in ipairs({ "Down1", "Down2", "Up1", "Up2", "Side1", "Side2" }) do
+		if not ns.SPRITES[rc.id .. v] then error("falta sprite " .. rc.id .. v) end
+	end
+end
+ok("cada raza tiene sus 6 dibujos")
+check("tu raza real por defecto", Meta.TokenRace("Tauren"), "tauren")
+check("no-muerto", Meta.TokenRace("Scourge"), "undead")
+check("razas nuevas se parecen a una", Meta.TokenRace("BloodElf"), "nightelf")
+check("raza desconocida: humano", Meta.TokenRace(nil), "human")
+check("tu clase real", Meta.TokenClass("ROGUE"), "rogue")
+check("paladín juega de guerrero", Meta.TokenClass("PALADIN"), "warrior")
+
+-- rasgos raciales y kit de clase
+g = E.New(4, { race = "tauren", class = "warrior", unlocks = {} })
+check("tauren: +1 corazón y guerrero +1", g.hero.maxHp, E.HERO.hp + 4)
+check("guerrero empieza con Carga", g.hero.active, "charge")
+g = E.New(4, { race = "orc", class = "rogue", unlocks = {} })
+check("orco pega más", g.hero.dmg, E.SWORD.dmg + 0.25)
+check("pícaro ataca más rápido", g.hero.cd < E.SWORD.cooldown, true)
+g = E.New(4, { race = "human", class = "mage", unlocks = {} })
+g:GainXp(10)
+check("humano: +10% de experiencia", math.abs(g.hero.xp - (11 - E.XpNeed(1))) < 1e-6, true)
+g = E.New(4, { race = "gnome", class = "priest", unlocks = { vigor = true, bombs = true, gold = true } })
+check("desbloqueo: vigor inicial", g.hero.maxHp, E.HERO.hp + 2)
+check("desbloqueo: bombas", g.hero.bombs, 3)
+check("desbloqueo: oro", g.hero.gold, 10)
+check("gnomo: maná lleno", g.hero.mana, g.hero.maxMana)
+
+-- objetos de clase: carga, esfumarse, sanación
+g = fresh()
+g.hero.active, g.hero.mana = "charge", 9
+g.hero.x, g.hero.y, g.hero.fx, g.hero.fy = 2.5, 5.5, 1, 0
+local target = g:Mob("skel", 4.5, 5.5)
+target.speed = 0
+g:Step({ active = true })
+check("la carga avanza", g.hero.x > 4, true)
+check("y daña", target.hp, E.MOBS.skel.hp - 3)
+g = fresh()
+g.hero.active, g.hero.mana, g.hero.maxMana = "heal", 9, 9
+g:Step({ active = true })
+check("sanación con vida llena no gasta", g.hero.mana, 9)
+g.hero.hp = 2
+g:Step({ active = true })
+check("sanación cura", g.hero.hp, 4)
+g = fresh()
+g.hero.active, g.hero.mana = "vanish", 9
+g:Step({ active = true })
+check("esfumarse: no te tocan", g:HurtHero(1, 0, 0), false)
+
+-- la bóveda: sin desbloquear no salen épicas ni legendarias
+g = E.New(4, { race = "human", class = "warrior", unlocks = {} })
+for _ = 1, 40 do
+	local id = g:RandomRelic()
+	if id and E.RELIC[id].rarity >= 4 then error("reliquia de la bóveda sin desbloquear: " .. id) end
+end
+ok("sin bóveda no hay épicas ni legendarias")
+local noChallenge = true
+for seed = 1, 20 do
+	for _, rm in pairs(E.Floor(E.Rng(seed), 2, {})) do if rm.challenge then noChallenge = false end end
+end
+check("sin desbloquear no hay salas de desafío", noChallenge, true)
+
+-- polvo arcano, desbloqueos, logros y bestiario
+local mdb = Meta.Init({ realClass = "mage" })
+check("tu clase real ya está abierta", Meta.ClassOpen(mdb, "mage"), true)
+check("las otras no", Meta.ClassOpen(mdb, "rogue"), false)
+check("sin polvo no compras", Meta.Buy(mdb, "rogue"), false)
+mdb.dust = 50
+check("con polvo sí", Meta.Buy(mdb, "rogue"), true)
+check("cobra", mdb.dust, 10)
+check("ya es tuya", Meta.ClassOpen(mdb, "rogue"), true)
+check("no se compra dos veces", Meta.Buy(mdb, "rogue"), false)
+mdb.class = "rogue"
+check("opciones de la partida", Meta.Options(mdb).class, "rogue")
+g = E.New(6, Meta.Options(mdb))
+g.depth = 3
+local slime = g:Mob("slime", 3, 3)
+local got = Meta.OnEvent(mdb, g, { "kill", slime })
+check("bestiario cuenta muertes", mdb.beast.slime.kills, 1)
+local names = {}
+for _, a in ipairs(got) do names[a.id] = true end
+check("logro por llegar al piso 3", names.floor3, true)
+check("el logro da polvo", mdb.dust, 10 + Meta.ACH_DUST)
+check("no se repite", #Meta.OnEvent(mdb, g, { "room" }), 0)
+g.kills, g.bossKills = 8, 1
+local dust = Meta.EndRun(mdb, g)
+check("polvo por la partida", dust, 2 * 3 + 2 + 4)
+check("cuenta la partida", mdb.stats.runs, 1)
+check("y el piso más hondo", mdb.stats.deepest, 3)
+-- siempre hay algo nuevo para desbloquear durante muchas partidas
+local total = 0
+for _, u in ipairs(Meta.UNLOCKS) do total = total + u.cost end
+check("desbloqueos para más de 10 partidas", total > 10 * 20, true)
+
+-- guardar y seguir: la partida restaurada sigue igual que la original
+g = E.New(21, { race = "dwarf", class = "hunter", unlocks = { vault = true } })
+for _ = 1, 120 do g:Step({ right = true, attack = true }) end
+local saved = Meta.Snapshot(g)
+local back = Meta.Restore(saved)
+check("se restaura", back ~= nil, true)
+check("misma sala", back.room.x .. back.room.y, g.room.x .. g.room.y)
+check("misma raza", back.race, "dwarf")
+local inputs = { { down = true }, { left = true, attack = true }, { up = true, active = true } }
+for i = 1, 300 do
+	local inp = inputs[i % 3 + 1]
+	g:Step(inp); back:Step(inp)
+end
+check("misma posición después", math.abs(g.hero.x - back.hero.x) + math.abs(g.hero.y - back.hero.y) < 1e-9, true)
+check("mismo aleatorio después", g.rng(1000), back.rng(1000))
+check("guardado viejo se ignora", Meta.Restore({ version = 0 }), nil)
+-- la copia no comparte tablas con la partida
+saved.hero.hp = -5
+check("copia independiente", g.hero.hp ~= -5, true)
+
 -- la interfaz se arma y dibuja sin errores
 ns.UI.Toggle()
 ns.UI.Draw()
 check("ventana abierta", ns.UI.frame:IsShown(), true)
+check("sin partida guardada abre el campamento", ns.UI.game, nil)
+ns.UI.Press("SPACE", true)
+check("Espacio empieza una partida", ns.UI.game ~= nil, true)
 -- el bucle del juego con teclas de verdad
 ns.UI.game.room.enemies = {}
 ns.UI.game.hero.x, ns.UI.game.hero.y = 5.5, 4.5
@@ -658,7 +779,7 @@ ns.UI.frame._s_OnUpdate(ns.UI.frame, 1 / 60)
 check("Espacio blande la espada", ns.UI.game.hero.swing > 0, true)
 -- teclas nuevas y el dibujo con botín, reliquias y cartas
 local ug = ns.UI.game
-ug.hero.mana = 4
+ug.hero.mana, ug.hero.active = 4, "bow"
 ns.UI.Press("Q", true)
 ns.UI.frame._s_OnUpdate(ns.UI.frame, 1 / 60)
 check("Q usa el objeto", #ug.arrows, 1)
@@ -678,7 +799,9 @@ check("2 elige la mejora", ug.choice, nil)
 ns.UI.Draw()
 ns.UI.game.over = true
 ns.UI.Press("R", true)
-check("R reinicia tras morir", ns.UI.game.over, false)
+check("R vuelve al campamento tras morir", ns.UI.game, nil)
+ns.UI.Press("SPACE", true)
+check("y de ahí otra partida", ns.UI.game.over, false)
 ns.UI.Press("ESCAPE", true)
 check("Esc cierra", ns.UI.frame:IsShown(), false)
 

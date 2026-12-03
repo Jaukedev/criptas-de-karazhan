@@ -24,8 +24,16 @@ C.On("ADDON_LOADED", function(name)
 	for k, v in pairs(DEFAULTS) do
 		if CriptasDeKarazhanDB[k] == nil then CriptasDeKarazhanDB[k] = type(v) == "table" and {} or v end
 	end
-	ns.db = CriptasDeKarazhanDB
+	ns.db = ns.Meta.Init(CriptasDeKarazhanDB)
 end)
+-- tu raza y clase reales: lo que se elige por defecto
+C.On("PLAYER_LOGIN", function()
+	local db = ns.db
+	if not db then return end
+	db.realRace = ns.Meta.TokenRace(select(2, UnitRace("player")))
+	db.realClass = ns.Meta.TokenClass(select(2, UnitClass("player")))
+end)
+C.On("PLAYER_LOGOUT", function() if ns.UI then ns.UI.Save() end end)
 
 function C.Say(msg)
 	DEFAULT_CHAT_FRAME:AddMessage("|cffb48cffCriptas de Karazhan:|r " .. msg)

@@ -95,13 +95,15 @@ E.DIRS = {
 local ORDER = { "N", "E", "S", "W" }
 
 -- Aleatorio con semilla (Park-Miller, como Asedio): r(n) da 1..n
+-- Es una tabla que se llama como función: su estado (s) se puede guardar.
+local RNG = { __call = function(r, n)
+	r.s = (r.s * 16807) % 2147483647
+	return r.s % n + 1
+end }
 function E.Rng(seed)
 	local s = floor(seed or 1) % 2147483647
 	if s <= 0 then s = s + 2147483646 end
-	return function(n)
-		s = (s * 16807) % 2147483647
-		return s % n + 1
-	end
+	return setmetatable({ s = s }, RNG)
 end
 
 -- Pisos ----------------------------------------------------------------------------------------
@@ -153,7 +155,7 @@ function E.AddHazards(r, rng, depth)
 end
 
 -- Un piso: árbol de salas que crece desde la entrada; el jefe en la más lejana.
-function E.Floor(rng, depth)
+function E.Floor(rng, depth, opts) -- opts.challenge: salas de desafío desbloqueadas (nil: todas)
 	local want = min(6 + depth + rng(3) - 1, 14)
 	local rooms, list = {}, {}
 	local function add(x, y, from, dir)
@@ -200,7 +202,7 @@ function E.Floor(rng, depth)
 		local pool = #ends > 0 and ends or others
 		if #pool > 0 then table.remove(pool, rng(#pool)).kind = kind end
 	end
-	if #others > 0 and rng(2) == 1 then others[rng(#others)].challenge = true end
+	if (not opts or opts.challenge) and #others > 0 and rng(2) == 1 then others[rng(#others)].challenge = true end
 	-- una sala secreta tras un muro agrietado (nunca junto al jefe)
 	for _ = 1, 80 do
 		local from, dir = list[rng(#list)], ORDER[rng(4)]
@@ -234,7 +236,8 @@ local G = {}
 G.__index = G
 E.G = G -- Loot.lua le agrega el botín
 
-function E.New(seed)
+-- opts: race, class, unlocks (ver Meta.lua). Sin opts: héroe básico (tests).
+function E.New(seed, opts)
 	local g = setmetatable({
 		rng = E.Rng(seed), seed = seed, depth = 0, kills = 0, time = 0, over = false, events = {},
 		shots = {}, marks = {},
@@ -244,6 +247,7 @@ function E.New(seed)
 		fx = 0, fy = 1, walk = 0, swing = 0, cooldown = 0, invuln = 0, knock = 0, kx = 0, ky = 0, hit = {},
 	}
 	g:InitLoot()
+	if E.Outfit then E.Outfit(g, opts) end
 	g:NextFloor()
 	return g
 end
@@ -262,7 +266,7 @@ function G:Biome() return E.Biome(self.depth) end
 function G:NextFloor()
 	local was = self.depth > 0 and E.BiomeIndex(self.depth)
 	self.depth = self.depth + 1
-	self.rooms, self.room = E.Floor(self.rng, self.depth)
+	self.rooms, self.room = E.Floor(self.rng, self.depth, self.unlocks)
 	self.shots, self.marks = {}, {}
 	self.arrows, self.bombs, self.placed = {}, {}, {}
 	local h = self.hero

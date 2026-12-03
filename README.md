@@ -8,7 +8,13 @@ Karazhan sala por sala:
 
 Todo pasa dentro del addon, con arte propio.
 
-**Estado: 0.4.0.** Incluye:
+**Estado: 0.5.0.** Incluye:
+- un campamento antes de bajar: eliges **raza** (las 8 de WoW, cada una con su aspecto y un rasgo
+  racial; por defecto la tuya) y **clase** (Guerrero, Mago, Cazador, Pícaro, Sacerdote; la tuya
+  viene abierta, las demás se desbloquean);
+- polvo arcano al terminar cada partida para comprar desbloqueos (clases, mejoras iniciales, salas
+  de desafío, la Bóveda con reliquias épicas y legendarias), 16 logros, bestiario y estadísticas;
+- la partida se guarda sola al cambiar de sala, al cerrar la ventana y al salir del juego;
 - pisos generados de 6 a 14 salas, con puertas que se abren al limpiar;
 - 6 biomas con sus peligros (pinchos, agua, runas de fuego), 9 enemigos, élites y un jefe por bioma;
 - experiencia y niveles: al subir eliges 1 de 3 mejoras;
@@ -37,6 +43,7 @@ juego** (un addon nuevo o imágenes nuevas no se cargan con `/reload`).
 ## Cómo está hecho
 
 - `Loot.lua`: niveles, mejoras, botín, cofres, salas especiales, bombas, objetos y reliquias.
+- `Meta.lua`: razas, clases, desbloqueos, logros, bestiario y el guardado de la partida.
 - `Engine.lua`: el juego en Lua puro, sin API de WoW, determinista (paso fijo de 1/60 s y aleatorio
   con semilla). Genera los pisos, los enemigos y su IA, y lleva colisiones, daño y botín.
 - `UI.lua`: dibuja con texturas reutilizadas del atlas de píxel-art, con el panel lateral, el
