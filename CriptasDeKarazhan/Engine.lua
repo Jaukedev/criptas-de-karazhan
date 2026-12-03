@@ -1,10 +1,11 @@
--- El motor: pisos de salas conectadas, el héroe, la espada, los enemigos y el jefe. Lua puro,
--- sin nada de la API de WoW, con paso fijo (E.DT): así se prueba fuera del juego y la misma
--- semilla da la misma cripta.
+-- El motor: pisos de salas conectadas, biomas, el héroe, la espada, los enemigos y los jefes.
+-- Lua puro, sin nada de la API de WoW, con paso fijo (E.DT): así se prueba fuera del juego y la
+-- misma semilla da la misma cripta.
 --
 -- Coordenadas en baldosas: una sala va de 0 a E.W en x y de 0 a E.H en y (y crece hacia abajo).
 -- La baldosa (tx, ty) ocupa [tx-1, tx) × [ty-1, ty). Cada cosa tiene centro x, y y medio tamaño.
--- Baldosas: # muro · . suelo · P pilar (los voladores pasan) · D puerta · > escalera.
+-- Baldosas: # muro · . suelo · P pilar (los voladores pasan) · D puerta · > escalera
+--           ^ pinchos · ~ agua (frena) · * runa de fuego
 
 local _, ns = ...
 ns = ns or {}
@@ -17,15 +18,44 @@ E.DT = 1 / 60
 E.HERO = { half = 0.35, speed = 5, hp = 6, invuln = 1.0, push = 10, pushTime = 0.15 }
 E.SWORD = { time = 0.2, cooldown = 0.32, reach = 1.0, width = 1.1, dmg = 1, push = 12 }
 E.HEART_CHANCE = 12 -- % de que un enemigo suelte un corazón
+E.SHOT_SPEED = 6
 
--- Enemigos. ai: chase (persigue) · flutter (revolotea) · stalk (acecha a tirones) · boss
+-- Enemigos. ai: chase · flutter · stalk · ghost · charge · explode · shoot · blink · boss_*
 E.MOBS = {
-	slime = { name = "Limo de la cripta", half = 0.38, speed = 2.0, hp = 3, dmg = 1, ai = "chase", cost = 1, from = 1 },
-	bat = { name = "Murciélago", half = 0.3, speed = 3.4, hp = 1, dmg = 1, ai = "flutter", cost = 1, fly = true, from = 1 },
-	skel = { name = "Esqueleto", half = 0.36, speed = 2.7, hp = 4, dmg = 1, ai = "stalk", cost = 2, from = 2 },
-	boss = { name = "Limo Arcano", half = 0.85, speed = 1.5, hp = 14, dmg = 2, ai = "boss", heavy = true },
+	slime = { name = "Limo de la cripta", half = 0.38, speed = 2.0, hp = 3, dmg = 1, ai = "chase", cost = 1 },
+	bat = { name = "Murciélago", half = 0.3, speed = 3.4, hp = 1, dmg = 1, ai = "flutter", cost = 1, fly = true },
+	skel = { name = "Esqueleto", half = 0.36, speed = 2.7, hp = 4, dmg = 1, ai = "stalk", cost = 2 },
+	ghost = { name = "Alma en pena", half = 0.36, speed = 1.7, hp = 3, dmg = 1, ai = "ghost", cost = 2, fly = true },
+	hound = { name = "Mastín espectral", half = 0.4, speed = 2.2, hp = 4, dmg = 1, ai = "charge", cost = 2, dash = 9 },
+	wisp = { name = "Chispa de maná", half = 0.3, speed = 2.6, hp = 2, dmg = 2, ai = "explode", cost = 2, fly = true },
+	archer = { name = "Arquero esquelético", half = 0.36, speed = 2.0, hp = 3, dmg = 1, ai = "shoot", cost = 2 },
+	mage = { name = "Aprendiz espectral", half = 0.36, speed = 0, hp = 3, dmg = 1, ai = "blink", cost = 3 },
+	bigslime = { name = "Limo gordo", half = 0.55, speed = 1.5, hp = 6, dmg = 1, ai = "chase", cost = 3, split = "slime" },
+	-- jefes (uno por bioma)
+	slimeking = { name = "Limo Arcano", half = 0.85, speed = 1.5, hp = 14, dmg = 2, ai = "boss_slime", heavy = true, boss = true },
+	cellarlord = { name = "Señor de las Bodegas", half = 0.8, speed = 1.8, hp = 18, dmg = 2, ai = "boss_charge", heavy = true, boss = true, dash = 11 },
+	librarian = { name = "Bibliotecario Espectral", half = 0.75, speed = 0, hp = 18, dmg = 2, ai = "boss_spiral", heavy = true, boss = true, fly = true },
+	dancer = { name = "Bailarín Espectral", half = 0.6, speed = 2.4, hp = 11, dmg = 1, ai = "boss_dance", heavy = true, boss = true },
+	astrologer = { name = "Astrólogo Loco", half = 0.75, speed = 0, hp = 22, dmg = 2, ai = "boss_stars", heavy = true, boss = true },
 }
-local KINDS = { "slime", "bat", "skel" }
+
+-- Biomas: cambian cada 3 pisos; el último no termina.
+E.BIOMES = {
+	{ name = "Criptas", hazard = "^", mobs = { "slime", "bat", "skel", "ghost" }, boss = "slimeking" },
+	{ name = "Bodegas inundadas", hazard = "~", mobs = { "slime", "bat", "hound", "wisp", "bigslime" }, boss = "cellarlord" },
+	{ name = "Biblioteca del Guardián", hazard = "*", mobs = { "mage", "ghost", "bat", "archer", "wisp" }, boss = "librarian" },
+	{ name = "Salón de Baile Espectral", hazard = "^", mobs = { "ghost", "skel", "archer", "mage", "hound" }, boss = "dancer" },
+	{ name = "Observatorio", hazard = "*", mobs = { "mage", "wisp", "archer", "hound", "bigslime" }, boss = "astrologer" },
+	{ name = "Abismo del Vacío", hazard = "mix", mobs = { "skel", "ghost", "hound", "wisp", "archer", "mage", "bigslime" }, boss = "random" },
+}
+E.BOSSES = { "slimeking", "cellarlord", "librarian", "dancer", "astrologer" }
+E.AFFIXES = { "fast", "armored", "vampiric", "explosive" }
+E.AFFIX_NAME = { fast = "Veloz", armored = "Blindado", vampiric = "Vampírico", explosive = "Explosivo" }
+
+local floor, abs, sqrt, min, max, cos, sin, pi = math.floor, math.abs, math.sqrt, math.min, math.max, math.cos, math.sin, math.pi
+
+function E.BiomeIndex(depth) return min(floor((depth - 1) / 3) + 1, #E.BIOMES) end
+function E.Biome(depth) return E.BIOMES[E.BiomeIndex(depth)] end
 
 -- Interiores de 13×9. Las casillas junto a las puertas y el centro quedan libres.
 E.LAYOUTS = {
@@ -64,8 +94,6 @@ E.DIRS = {
 }
 local ORDER = { "N", "E", "S", "W" }
 
-local floor, abs, sqrt, min, max = math.floor, math.abs, math.sqrt, math.min, math.max
-
 -- Aleatorio con semilla (Park-Miller, como Asedio): r(n) da 1..n
 function E.Rng(seed)
 	local s = floor(seed or 1) % 2147483647
@@ -95,6 +123,33 @@ function E.BuildTiles(r)
 		t[d.ty][d.tx] = "D"
 	end
 	return t
+end
+
+-- Casillas que nunca llevan peligros: el centro y las entradas de las puertas (con sus vecinas).
+local SAFE = {}
+for ty = 5, 7 do for tx = 7, 9 do SAFE[ty * 100 + tx] = true end end
+for _, d in pairs(E.DIRS) do
+	local cx, cy = floor(d.ex) + 1, floor(d.ey) + 1
+	for oy = -1, 1 do for ox = -1, 1 do SAFE[(cy + oy) * 100 + cx + ox] = true end end
+end
+E.SAFE = SAFE
+
+-- Grupos de peligros del bioma sobre el suelo libre.
+function E.AddHazards(r, rng, depth)
+	local biome = E.Biome(depth)
+	local groups = 1 + rng(2) + min(2, floor(depth / 4))
+	for _ = 1, groups do
+		local kind = biome.hazard
+		if kind == "mix" then kind = ({ "^", "~", "*" })[rng(3)] end
+		local w, h = rng(2), rng(2)
+		if kind == "~" then w, h = w + 1, h + 1 end
+		local x0, y0 = rng(E.W - 2 - w) + 1, rng(E.H - 2 - h) + 1
+		for y = y0, y0 + h - 1 do
+			for x = x0, x0 + w - 1 do
+				if r.tiles[y][x] == "." and not SAFE[y * 100 + x] then r.tiles[y][x] = kind end
+			end
+		end
+	end
 end
 
 -- Un piso: árbol de salas que crece desde la entrada; el jefe en la más lejana.
@@ -134,6 +189,7 @@ function E.Floor(rng, depth)
 		r.kind = r.kind or "fight"
 		r.layout = r.kind == "fight" and rng(#E.LAYOUTS) or 1
 		r.tiles = E.BuildTiles(r)
+		if r.kind == "fight" then E.AddHazards(r, rng, depth) end
 	end
 	return rooms, start
 end
@@ -144,7 +200,10 @@ local G = {}
 G.__index = G
 
 function E.New(seed)
-	local g = setmetatable({ rng = E.Rng(seed), seed = seed, depth = 0, kills = 0, time = 0, over = false, events = {} }, G)
+	local g = setmetatable({
+		rng = E.Rng(seed), seed = seed, depth = 0, kills = 0, time = 0, over = false, events = {},
+		shots = {}, marks = {},
+	}, G)
 	g.hero = {
 		hero = true, x = 7.5, y = 5.5, half = E.HERO.half, hp = E.HERO.hp, maxHp = E.HERO.hp,
 		fx = 0, fy = 1, walk = 0, swing = 0, cooldown = 0, invuln = 0, knock = 0, kx = 0, ky = 0, hit = {},
@@ -162,18 +221,26 @@ function G:Events()
 	return ev
 end
 
+function G:Biome() return E.Biome(self.depth) end
+
 function G:NextFloor()
+	local was = self.depth > 0 and E.BiomeIndex(self.depth)
 	self.depth = self.depth + 1
 	self.rooms, self.room = E.Floor(self.rng, self.depth)
+	self.shots, self.marks = {}, {}
 	local h = self.hero
 	h.x, h.y, h.knock, h.swing = 7.5, 5.5, 0, 0
 	if self.depth > 1 then h.hp = min(h.maxHp, h.hp + 2) end
-	self:emit("floor", self.depth)
+	self:emit("floor", self.depth, was ~= E.BiomeIndex(self.depth) and self:Biome().name or nil)
+end
+
+function G:Tile(tx, ty)
+	local row = self.room.tiles[ty]
+	return row and row[tx]
 end
 
 function G:Solid(tx, ty, who)
-	local row = self.room.tiles[ty]
-	local c = row and row[tx]
+	local c = self:Tile(tx, ty)
 	if c == nil or c == "#" then return true end
 	if c == "P" then return not (who and who.fly) end
 	if c == "D" then return not (who and who.hero and self.room.cleared) end
@@ -192,6 +259,7 @@ end
 
 -- Mueve por ejes separados para resbalar por las paredes; si choca, queda pegado a la pared.
 function G:Move(e, dx, dy)
+	if not e.fly and self:Tile(floor(e.x) + 1, floor(e.y) + 1) == "~" then dx, dy = dx * 0.55, dy * 0.55 end
 	local hitWall = false
 	if dx ~= 0 then
 		local nx = e.x + dx
@@ -228,19 +296,53 @@ function G:SwordBox()
 	return cx, cy, S.width / 2, S.reach / 2
 end
 
+-- Peligros con ciclo (iguales para toda la sala: se pueden leer y esquivar)
+function G:SpikesUp() return self.time % 2.4 < 0.9 end
+function G:RuneState()
+	local t = self.time % 3.2
+	if t >= 2.6 then return "burn" elseif t >= 1.9 then return "warn" end
+	return "idle"
+end
+
+-- Daño al héroe desde (sx, sy). Devuelve true si le dio.
+function G:HurtHero(dmg, sx, sy)
+	local h = self.hero
+	if h.invuln > 0 or self.over then return false end
+	h.hp = h.hp - dmg
+	h.invuln = E.HERO.invuln
+	local dx, dy = h.x - sx, h.y - sy
+	local d = sqrt(dx * dx + dy * dy)
+	if d < 0.01 then dx, dy, d = -h.fx, -h.fy, 1 end
+	h.knock, h.kx, h.ky = E.HERO.pushTime, dx / d * E.HERO.push, dy / d * E.HERO.push
+	h.swing = 0
+	self:emit("hurt")
+	if h.hp <= 0 then
+		h.hp = 0
+		self.over = true
+		self:emit("dead")
+	end
+	return true
+end
+
 -- Enemigos ------------------------------------------------------------------------------------
 
 function G:Mob(kind, x, y)
 	local M, d = E.MOBS[kind], self.depth
-	local hp = M.hp + floor((d - 1) / 2)
-	if kind == "boss" then hp = M.hp + 4 * (d - 1) end
+	local hp = M.hp + floor((d - 1) / 3)
+	if M.boss then hp = M.hp + 2 * ((d - 1) % 3) + (d > 15 and floor(M.hp * 0.5 + (d - 16) * 2) or 0) end
 	local e = {
-		kind = kind, x = x, y = y, half = M.half, hp = hp, maxHp = hp, fly = M.fly, heavy = M.heavy,
-		speed = M.speed * min(1.5, 1 + 0.05 * (d - 1)),
-		stun = 0, kx = 0, ky = 0, t = 0, dx = 0, dy = 0, summon = 3,
+		kind = kind, x = x, y = y, half = M.half, hp = hp, maxHp = hp, fly = M.fly, heavy = M.heavy, boss = M.boss,
+		speed = M.speed * min(1.5, 1 + 0.04 * (d - 1)),
+		stun = 0, kx = 0, ky = 0, t = 0, cd = 1 + self.rng(10) / 10, dx = 0, dy = 0, summon = 3, state = "walk",
 	}
 	table.insert(self.room.enemies, e)
 	return e
+end
+
+function G:MakeElite(e, affix)
+	e.elite = affix
+	if affix == "fast" then e.speed = e.speed * 1.4
+	elseif affix == "armored" then e.maxHp, e.hp, e.heavy = e.maxHp * 2, e.hp * 2, true end
 end
 
 -- Una baldosa libre lejos del héroe
@@ -249,26 +351,35 @@ function G:FreeSpot(minDist)
 	for _ = 1, 80 do
 		local tx, ty = self.rng(E.W - 2) + 1, self.rng(E.H - 2) + 1
 		local x, y = tx - 0.5, ty - 0.5
-		if self.room.tiles[ty][tx] == "." and (x - h.x) ^ 2 + (y - h.y) ^ 2 >= minDist * minDist then return x, y end
+		if self:Tile(tx, ty) == "." and (x - h.x) ^ 2 + (y - h.y) ^ 2 >= minDist * minDist then return x, y end
 	end
 end
 
--- Enemigos de una sala según un presupuesto que crece con el piso.
+-- Enemigos de una sala según el bioma y un presupuesto que crece con el piso.
 function G:Populate()
-	local r = self.room
+	local r, biome = self.room, self:Biome()
 	if r.kind == "boss" then
-		self:Mob("boss", 7.5, 5.5)
+		local b = biome.boss == "random" and E.BOSSES[self.rng(#E.BOSSES)] or biome.boss
+		if b == "dancer" then
+			self:Mob("dancer", 5.5, 4.5)
+			self:Mob("dancer", 9.5, 6.5).variant = 2
+		else
+			self:Mob(b, 7.5, 5.5)
+		end
+		self:emit("boss", E.MOBS[b].name)
 		return
 	end
-	local budget = 2 + self.depth + self.rng(3) - 1
-	local pool = {}
-	for _, k in ipairs(KINDS) do if E.MOBS[k].from <= self.depth then pool[#pool + 1] = k end end
-	for _ = 1, 30 do
+	local budget = min(12, 2 + self.depth + self.rng(3) - 1)
+	local eliteChance = min(35, 5 + 3 * self.depth)
+	for _ = 1, 40 do
 		if budget <= 0 then break end
-		local k = pool[self.rng(#pool)]
+		local k = biome.mobs[self.rng(#biome.mobs)]
 		if E.MOBS[k].cost <= budget then
 			local x, y = self:FreeSpot(3.5)
-			if x then self:Mob(k, x, y) end
+			if x then
+				local e = self:Mob(k, x, y)
+				if self.depth >= 2 and self.rng(100) <= eliteChance then self:MakeElite(e, E.AFFIXES[self.rng(#E.AFFIXES)]) end
+			end
 			budget = budget - E.MOBS[k].cost
 		end
 	end
@@ -279,6 +390,7 @@ function G:Enter(dir)
 	local next = self.rooms[key(self.room.x + d.dx, self.room.y + d.dy)]
 	if not next then return end
 	self.room = next
+	self.shots, self.marks = {}, {}
 	local h = self.hero
 	h.x, h.y, h.knock, h.swing = E.DIRS[d.opp].ex, E.DIRS[d.opp].ey, 0, 0
 	next.visited = true
@@ -292,42 +404,181 @@ end
 local function toward(e, h)
 	local dx, dy = h.x - e.x, h.y - e.y
 	local d = sqrt(dx * dx + dy * dy)
-	if d < 0.01 then return 0, 0 end
-	return dx / d, dy / d
+	if d < 0.01 then return 0, 0, 0 end
+	return dx / d, dy / d, d
+end
+
+function G:Shoot(e, ux, uy, speed, tint)
+	self.shots[#self.shots + 1] = { x = e.x, y = e.y, vx = ux * speed, vy = uy * speed, half = 0.15, dmg = 1, tint = tint }
+	self:emit("shot")
+end
+
+-- Marca en el suelo que estalla al acabar su tiempo (lluvia de estrellas, explosiones)
+function G:Mark(x, y, r, t, dmg)
+	self.marks[#self.marks + 1] = { x = x, y = y, r = r, t = t, total = t, dmg = dmg }
+end
+
+local function rotate(ux, uy, a) return ux * cos(a) - uy * sin(a), ux * sin(a) + uy * cos(a) end
+
+-- Embestida: apunta, carga en línea recta hasta chocar y queda aturdido.
+function G:Charge(e, dt, ux, uy, d, dash)
+	if e.state == "walk" then
+		self:Move(e, ux * e.speed * 0.6 * dt, uy * e.speed * 0.6 * dt)
+		e.cd = e.cd - dt
+		local h = self.hero
+		if e.cd <= 0 and d < 8 and (abs(h.x - e.x) < 0.6 or abs(h.y - e.y) < 0.6) then
+			e.state, e.t = "aim", 0
+			if abs(h.x - e.x) < 0.6 then e.dx, e.dy = 0, h.y > e.y and 1 or -1 else e.dx, e.dy = h.x > e.x and 1 or -1, 0 end
+		end
+	elseif e.state == "aim" then
+		e.tele = true
+		if e.t >= 0.5 then e.state, e.t, e.tele = "dash", 0, false end
+	elseif e.state == "dash" then
+		if self:Move(e, e.dx * dash * dt, e.dy * dash * dt) or e.t > 2 then
+			e.state, e.t = "dizzy", 0
+			self:emit("crash", e)
+		end
+	elseif e.state == "dizzy" then
+		if e.t >= 1.0 then
+			e.state, e.t, e.cd = "walk", 0, 1.2
+			return true -- terminó una carga
+		end
+	end
 end
 
 function G:Think(e, dt)
 	local h, M = self.hero, E.MOBS[e.kind]
 	e.t = e.t + dt
+	e.tele = false
 	local ai = M.ai
-	if ai == "chase" or ai == "boss" then
-		local ux, uy = toward(e, h)
-		local speed = e.speed
-		if ai == "boss" then
-			if e.hp <= e.maxHp / 2 then speed = speed * 1.4 end
-			e.summon = e.summon - dt
-			if e.summon <= 0 and #self.room.enemies < 5 then
-				e.summon = 4
-				local x, y = self:FreeSpot(2.5)
-				if x then self:Mob("slime", x, y); self:emit("summon") end
-			end
-		end
-		self:Move(e, ux * speed * dt, uy * speed * dt)
+	local ux, uy, d = toward(e, h)
+	local half = e.hp <= e.maxHp / 2
+	if ai == "chase" then
+		self:Move(e, ux * e.speed * dt, uy * e.speed * dt)
 	elseif ai == "stalk" then
 		-- avanza 1 s y se detiene medio segundo
-		if e.t % 1.5 < 1.0 then
-			local ux, uy = toward(e, h)
-			self:Move(e, ux * e.speed * dt, uy * e.speed * dt)
-		end
+		if e.t % 1.5 < 1.0 then self:Move(e, ux * e.speed * dt, uy * e.speed * dt) end
 	elseif ai == "flutter" then
 		-- cada medio segundo elige un rumbo cerca del héroe; rebota en los muros
-		if e.t >= 0.5 or (e.dx == 0 and e.dy == 0) then
-			e.t = 0
-			local ux, uy = toward(e, h)
-			local a = (self.rng(181) - 91) * math.pi / 180
-			e.dx, e.dy = ux * math.cos(a) - uy * math.sin(a), ux * math.sin(a) + uy * math.cos(a)
+		e.cd = e.cd - dt
+		if e.cd <= 0 or (e.dx == 0 and e.dy == 0) then
+			e.cd = 0.5
+			e.dx, e.dy = rotate(ux, uy, (self.rng(181) - 91) * pi / 180)
 		end
-		if self:Move(e, e.dx * e.speed * dt, e.dy * e.speed * dt) then e.t = 0.5 end
+		if self:Move(e, e.dx * e.speed * dt, e.dy * e.speed * dt) then e.cd = 0 end
+	elseif ai == "ghost" then
+		-- cada 3 s se desvanece 1 s: ni le pegas ni te pega
+		e.faded = e.t % 3 >= 2
+		self:Move(e, ux * e.speed * dt, uy * e.speed * dt)
+	elseif ai == "charge" then
+		self:Charge(e, dt, ux, uy, d, M.dash)
+	elseif ai == "explode" then
+		if e.state == "walk" then
+			self:Move(e, ux * e.speed * dt, uy * e.speed * dt)
+			if d < 1.3 then e.state, e.t = "fuse", 0 end
+		else
+			e.tele = true
+			if e.t >= 0.7 then
+				e.hp, e.exploded = 0, true
+				if d < 1.6 then self:HurtHero(M.dmg, e.x, e.y) end
+				self:emit("boom", e.x, e.y)
+			end
+		end
+	elseif ai == "shoot" then
+		-- guarda distancia y dispara cada 2,2 s, avisando antes
+		local step = e.speed * dt
+		if d < 3.5 then self:Move(e, -ux * step, -uy * step) elseif d > 6 then self:Move(e, ux * step, uy * step) end
+		e.cd = e.cd - dt
+		if e.cd <= 0.4 then e.tele = true end
+		if e.cd <= 0 then
+			e.cd = 2.2
+			self:Shoot(e, ux, uy, E.SHOT_SPEED, "arrow")
+		end
+	elseif ai == "blink" then
+		-- cada 3 s aparece en otro lado y lanza tres orbes en abanico
+		e.cd = e.cd - dt
+		if e.cd <= 0.5 then e.tele = true end
+		if e.cd <= 0 then
+			e.cd = 3
+			for _, a in ipairs({ -0.26, 0, 0.26 }) do
+				local vx, vy = rotate(ux, uy, a)
+				self:Shoot(e, vx, vy, 5, "arcane")
+			end
+			local x, y = self:FreeSpot(3)
+			if x then e.x, e.y = x, y; self:emit("blink", e) end
+		end
+	elseif ai == "boss_slime" then
+		self:Move(e, ux * e.speed * (half and 1.4 or 1) * dt, uy * e.speed * (half and 1.4 or 1) * dt)
+		e.summon = e.summon - dt
+		if e.summon <= 0 and #self.room.enemies < 5 then
+			e.summon = 4
+			local x, y = self:FreeSpot(2.5)
+			if x then self:Mob("slime", x, y); self:emit("summon") end
+		end
+	elseif ai == "boss_charge" then
+		if self:Charge(e, dt, ux, uy, d, M.dash) then
+			if half then e.cd = 0.2 end -- con media vida, cargas seguidas
+			if #self.room.enemies < 3 then
+				local x, y = self:FreeSpot(3)
+				if x then self:Mob("hound", x, y); self:emit("summon") end
+			end
+		end
+	elseif ai == "boss_spiral" then
+		-- gira disparando 2 s de cada 4; cada 6 s cambia de sitio
+		e.cd = e.cd - dt
+		e.summon = e.summon - dt
+		if e.t % 4 < 2 and e.cd <= 0 then
+			e.cd = 0.22
+			e.angle = (e.angle or 0) + 0.5
+			local vx, vy = cos(e.angle), sin(e.angle)
+			self:Shoot(e, vx, vy, 4.5, "arcane")
+			if half then self:Shoot(e, -vx, -vy, 4.5, "arcane") end
+		end
+		e.tele = e.t % 4 >= 3.6
+		if e.summon <= 0 then
+			e.summon = 6
+			local spots = { { 4.5, 3.5 }, { 10.5, 3.5 }, { 4.5, 7.5 }, { 10.5, 7.5 }, { 7.5, 5.5 } }
+			local s = spots[self.rng(#spots)]
+			e.x, e.y = s[1], s[2]
+			self:emit("blink", e)
+		end
+	elseif ai == "boss_dance" then
+		-- dos bailarines: uno persigue, el otro dispara; si cae uno, el otro se enfurece
+		local alone = #self.room.enemies == 1
+		local speed = e.speed * (alone and 1.5 or 1)
+		if e.variant == 2 then
+			if d < 4 then self:Move(e, -ux * speed * dt, -uy * speed * dt) else self:Move(e, uy * speed * dt, -ux * speed * dt) end
+			e.cd = e.cd - dt
+			if e.cd <= 0.4 then e.tele = true end
+			if e.cd <= 0 then
+				e.cd = alone and 1.2 or 2
+				self:Shoot(e, ux, uy, E.SHOT_SPEED, "arcane")
+			end
+		else
+			self:Move(e, ux * speed * dt, uy * speed * dt)
+		end
+	elseif ai == "boss_stars" then
+		-- lluvia de estrellas: tres marcas (una donde estás) que estallan tras avisar
+		e.cd = e.cd - dt
+		e.summon = e.summon - dt
+		if e.cd <= 0 then
+			e.cd = half and 1.8 or 2.5
+			self:Mark(h.x, h.y, 1.1, 0.9, M.dmg)
+			for _ = 1, 2 do
+				local x, y = self:FreeSpot(0)
+				if x then self:Mark(x, y, 1.1, 0.9, M.dmg) end
+			end
+			self:emit("stars")
+		end
+		if e.summon <= 0 then
+			e.summon = 5
+			local x, y = self:FreeSpot(3)
+			if x then e.x, e.y = x, y; self:emit("blink", e) end
+			if #self.room.enemies < 4 then
+				local wx, wy = self:FreeSpot(3)
+				if wx then self:Mob("wisp", wx, wy); self:emit("summon") end
+			end
+		end
 	end
 end
 
@@ -369,57 +620,96 @@ function G:Step(input)
 	end
 	h.swing = max(0, h.swing - dt)
 
-	-- salir por una puerta abierta o bajar la escalera
-	local c = room.tiles[floor(h.y) + 1] and room.tiles[floor(h.y) + 1][floor(h.x) + 1]
+	-- salir por una puerta abierta, bajar la escalera, o pisar un peligro
+	local tx, ty = floor(h.x) + 1, floor(h.y) + 1
+	local c = self:Tile(tx, ty)
 	if c == "D" and room.cleared then
 		for dir, d in pairs(E.DIRS) do
-			if room.doors[dir] and floor(h.x) + 1 == d.tx and floor(h.y) + 1 == d.ty then self:Enter(dir); return end
+			if room.doors[dir] and tx == d.tx and ty == d.ty then self:Enter(dir); return end
 		end
 	elseif c == ">" then
 		self:NextFloor()
 		return
+	elseif c == "^" and self:SpikesUp() then
+		self:HurtHero(1, h.x - h.fx * 0.5, h.y - h.fy * 0.5)
+	elseif c == "*" and self:RuneState() == "burn" then
+		self:HurtHero(1, tx - 0.5, ty - 0.5)
 	end
 
-	-- espada contra enemigos
+	-- espada contra enemigos y contra proyectiles (se pueden desviar)
 	local sx, sy, sw, sh = self:SwordBox()
-	for _, e in ipairs(room.enemies) do
-		if sx and not h.hit[e] and E.Overlap(sx, sy, sw, sh, e.x, e.y, e.half, e.half) then
-			h.hit[e] = true
-			e.hp = e.hp - E.SWORD.dmg
-			local push = e.heavy and 0.25 or 1
-			e.stun, e.kx, e.ky = e.heavy and 0.1 or 0.25, h.fx * E.SWORD.push * push, h.fy * E.SWORD.push * push
-			self:emit("hit", e)
+	if sx then
+		for _, e in ipairs(room.enemies) do
+			e.faded = e.kind == "ghost" and e.t % 3 >= 2
+			if not h.hit[e] and not e.faded and E.Overlap(sx, sy, sw, sh, e.x, e.y, e.half, e.half) then
+				h.hit[e] = true
+				e.hp = e.hp - E.SWORD.dmg
+				local push = e.heavy and 0.25 or 1
+				if e.state ~= "dash" then
+					e.stun, e.kx, e.ky = e.heavy and 0.1 or 0.25, h.fx * E.SWORD.push * push, h.fy * E.SWORD.push * push
+				end
+				self:emit("hit", e)
+			end
+		end
+		for _, s in ipairs(self.shots) do
+			if E.Overlap(sx, sy, sw, sh, s.x, s.y, s.half, s.half) then s.dead = true; self:emit("deflect") end
 		end
 	end
+
+	-- proyectiles: los frenan muros, pilares y puertas
+	local shots = {}
+	for _, s in ipairs(self.shots) do
+		s.x, s.y = s.x + s.vx * dt, s.y + s.vy * dt
+		if not s.dead and E.Overlap(h.x, h.y, h.half, h.half, s.x, s.y, s.half, s.half) then
+			if self:HurtHero(s.dmg, s.x - s.vx, s.y - s.vy) then s.dead = true end
+		end
+		if not s.dead and not self:Blocked(s.x, s.y, s.half) then shots[#shots + 1] = s end
+	end
+	self.shots = shots
+
+	-- marcas en el suelo
+	local marks = {}
+	for _, m in ipairs(self.marks) do
+		m.t = m.t - dt
+		if m.t <= 0 then
+			if (h.x - m.x) ^ 2 + (h.y - m.y) ^ 2 < m.r * m.r then self:HurtHero(m.dmg, m.x, m.y) end
+			self:emit("boom", m.x, m.y)
+		else
+			marks[#marks + 1] = m
+		end
+	end
+	self.marks = marks
 
 	-- enemigos
 	local alive = {}
 	for _, e in ipairs(room.enemies) do
-		if e.hp <= 0 then
-			self.kills = self.kills + 1
-			self:emit("kill", e)
-			if e.kind == "boss" or self.rng(100) <= E.HEART_CHANCE then
-				room.pickups[#room.pickups + 1] = { kind = "heart", x = e.x, y = e.y, half = 0.3 }
-			end
-		else
+		if e.hp > 0 then
 			if e.stun > 0 then
 				e.stun = e.stun - dt
 				self:Move(e, e.kx * dt, e.ky * dt)
 			else
 				self:Think(e, dt)
 			end
-			if h.invuln <= 0 and E.Overlap(h.x, h.y, h.half, h.half, e.x, e.y, e.half, e.half) then
-				h.hp = h.hp - E.MOBS[e.kind].dmg
-				h.invuln = H.invuln
-				local ux, uy = toward(e, h)
-				if ux == 0 and uy == 0 then ux, uy = -h.fx, -h.fy end
-				h.knock, h.kx, h.ky = H.pushTime, ux * H.push, uy * H.push
-				h.swing = 0
-				self:emit("hurt")
-				if h.hp <= 0 then
-					h.hp = 0
-					self.over = true
-					self:emit("dead")
+		end
+		if e.hp <= 0 then
+			self.kills = self.kills + 1
+			self:emit("kill", e)
+			local M = E.MOBS[e.kind]
+			if M.split and not e.exploded then
+				for _, o in ipairs({ -0.3, 0.3 }) do
+					local s = self:Mob(M.split, e.x + o, e.y)
+					alive[#alive + 1] = table.remove(room.enemies)
+					s.stun, s.kx, s.ky = 0.2, o * 20, 0
+				end
+			end
+			if e.elite == "explosive" then self:Mark(e.x, e.y, 1.4, 0.6, 1) end
+			if e.boss or self.rng(100) <= (e.elite and 50 or E.HEART_CHANCE) then
+				room.pickups[#room.pickups + 1] = { kind = "heart", x = e.x, y = e.y, half = 0.3 }
+			end
+		else
+			if not e.faded and E.Overlap(h.x, h.y, h.half, h.half, e.x, e.y, e.half, e.half) then
+				if self:HurtHero(E.MOBS[e.kind].dmg, e.x, e.y) and e.elite == "vampiric" then
+					e.hp = min(e.maxHp, e.hp + 2)
 				end
 			end
 			alive[#alive + 1] = e
@@ -428,8 +718,9 @@ function G:Step(input)
 	room.enemies = alive
 
 	-- sala limpia: se abren las puertas; en la del jefe aparece la escalera
-	if not room.cleared and #alive == 0 then
+	if not room.cleared and #alive == 0 and not self.over then
 		room.cleared = true
+		self.shots = {}
 		self:emit("clear")
 		if room.kind == "boss" then
 			room.tiles[6][8] = ">"

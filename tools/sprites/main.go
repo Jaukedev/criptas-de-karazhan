@@ -19,7 +19,7 @@ const (
 	N     = 16 // píxeles de cada sprite en el texto
 	SCALE = 2  // en el atlas cada sprite mide 32×32: en el juego se dibuja 1:1, sin borrones
 	CELL  = N * SCALE
-	COLS  = 8
+	COLS  = 16
 	SIZE  = CELL * COLS
 )
 
@@ -38,6 +38,9 @@ var palette = map[byte]color.RGBA{
 	'r': {210, 40, 40, 255}, 'R': {255, 130, 120, 255}, 'm': {120, 20, 30, 255}, // rojo
 	'v': {60, 36, 70, 255}, 'V': {104, 70, 118, 255}, 'x': {150, 110, 160, 255}, // murciélago
 	'z': {12, 10, 16, 255}, // vacío
+	'b': {60, 140, 230, 255}, 'B': {140, 200, 255, 255}, // arcano azul
+	'w': {34, 58, 104, 255}, 'a': {56, 96, 156, 255}, 'A': {120, 170, 220, 255}, // agua
+	'F': {240, 140, 40, 255}, 'Z': {255, 220, 120, 255}, // fuego
 }
 
 // ---- el arte ----------------------------------------------------------------------------------
@@ -389,6 +392,229 @@ var heart = []string{
 	"................",
 }
 
+// ---- fase 3: enemigos, proyectiles y peligros ----------------------------------------------
+
+var houndTop = []string{
+	"................",
+	"................",
+	"................",
+	"................",
+	"...........kk...",
+	"..........kVVk..",
+	"k........kVVxVk.",
+	"kVk.....kVVVrVVk",
+	".kVkkkkkVVVVVVk.",
+	"..kVVVVVVVVVVk..",
+	"..kVVVVVVVVVVk..",
+	"..kVVkkkkkVVk...",
+}
+
+var houndLegsA = []string{
+	"..kVk....kVk....",
+	"..kVk....kVk....",
+	"..kk.....kk.....",
+	"................",
+}
+
+var houndLegsB = []string{
+	".kVk......kVk...",
+	"kVk........kVk..",
+	"kk..........kk..",
+	"................",
+}
+
+var ghostTop = []string{
+	"................",
+	".....kkkkkk.....",
+	"....kWWWWWWk....",
+	"...kWWWWWWWWk...",
+	"..kWWkkWWkkWWk..",
+	"..kWWkkWWkkWWk..",
+	"..kWWWWWWWWWWk..",
+	"..kWWWWkkWWWWk..",
+	"..kWWWWWWWWWWk..",
+	"..kEWWWWWWWWEk..",
+	"..kEWWWWWWWWEk..",
+	"..kEEWWWWWWEEk..",
+}
+
+var ghostTailA = []string{
+	"..kEkEEkkEEkEk..",
+	"..k.k..kk..k.k..",
+	"................",
+	"................",
+}
+
+var ghostTailB = []string{
+	"..kEEkEEkkEkEk..",
+	"...k.kk..kk.k...",
+	"................",
+	"................",
+}
+
+var wisp = []string{
+	"................",
+	"................",
+	"................",
+	"......kkkk......",
+	"....kkbBBbkk....",
+	"...kbBWWBBbk....",
+	"..kbBWWBBBBbk...",
+	"..kbBBBBBBBbk...",
+	"..kbBBkBBkBbk...",
+	"..kbBBBBBBBbk...",
+	"...kbBBkkBbk....",
+	"....kkbbbbkk....",
+	"......kkkk......",
+	"................",
+	"................",
+	"................",
+}
+
+var bow = []string{
+	"................",
+	"................",
+	"................",
+	"............kk..",
+	"............kok.",
+	".............kok",
+	".............eko",
+	".............eko",
+	".............eko",
+	".............eko",
+	".............kok",
+	"............kok.",
+	"............kk..",
+	"................",
+	"................",
+	"................",
+}
+
+var orb = []string{
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+	"......kkkk......",
+	".....kBWWBk.....",
+	"....kBWWWBBk....",
+	"....kBWWBBbk....",
+	"....kBBBBbbk....",
+	".....kbbbbk.....",
+	"......kkkk......",
+	"................",
+	"................",
+	"................",
+	"................",
+}
+
+var spikesDown = []string{
+	"................",
+	"................",
+	"..kk...kk...kk..",
+	"..kk...kk...kk..",
+	"................",
+	"................",
+	"................",
+	"..kk...kk...kk..",
+	"..kk...kk...kk..",
+	"................",
+	"................",
+	"................",
+	"..kk...kk...kk..",
+	"..kk...kk...kk..",
+	"................",
+	"................",
+}
+
+var spikesUp = []string{
+	"..We...We...We..",
+	"..eE...eE...eE..",
+	".keEk.keEk.keEk.",
+	".kkkk.kkkk.kkkk.",
+	"................",
+	"..We...We...We..",
+	"..eE...eE...eE..",
+	".keEk.keEk.keEk.",
+	".kkkk.kkkk.kkkk.",
+	"................",
+	"..We...We...We..",
+	"..eE...eE...eE..",
+	".keEk.keEk.keEk.",
+	".kkkk.kkkk.kkkk.",
+	"................",
+	"................",
+}
+
+var water = []string{
+	"wwwwwwwwwwwwwwww",
+	"waAaawwwwwwaAaaw",
+	"wwwwwwaAaawwwwww",
+	"wwwwwwwwwwwwwwww",
+	"wwwwwwwwwwwwwwww",
+	"wwwaAaawwwwwwwww",
+	"wwwwwwwwwaAaawww",
+	"wwwwwwwwwwwwwwww",
+	"wwwwwwwwwwwwwwww",
+	"waAaawwwwwwaAaaw",
+	"wwwwwwaAaawwwwww",
+	"wwwwwwwwwwwwwwww",
+	"wwwwwwwwwwwwwwww",
+	"wwwaAaawwwwwwwww",
+	"wwwwwwwwwaAaawww",
+	"wwwwwwwwwwwwwwww",
+}
+
+var fireRune = []string{
+	"................",
+	"................",
+	".....kkkkkk.....",
+	"...kkFFFFFFkk...",
+	"..kFF......FFk..",
+	"..kF..kZZk..Fk..",
+	".kF..kZFFZk..Fk.",
+	".kF..ZFFFFZ..Fk.",
+	".kF..ZFFFFZ..Fk.",
+	".kF..kZFFZk..Fk.",
+	"..kF..kZZk..Fk..",
+	"..kFF......FFk..",
+	"...kkFFFFFFkk...",
+	".....kkkkkk.....",
+	"................",
+	"................",
+}
+
+// overlay pone encima lo que no sea transparente
+func overlay(base, top []string) []string {
+	out := make([]string, N)
+	for y := range base {
+		b := []byte(base[y])
+		for x := 0; x < N; x++ {
+			if top[y][x] != '.' {
+				b[x] = top[y][x]
+			}
+		}
+		out[y] = string(b)
+	}
+	return out
+}
+
+// swap cambia colores de la paleta (p. ej. la túnica del héroe por otra)
+func swap(s []string, m map[byte]byte) []string {
+	out := make([]string, N)
+	for y, row := range s {
+		b := []byte(row)
+		for x := range b {
+			if to, ok := m[b[x]]; ok {
+				b[x] = to
+			}
+		}
+		out[y] = string(b)
+	}
+	return out
+}
+
 func join(parts ...[]string) []string {
 	var out []string
 	for _, p := range parts {
@@ -430,6 +656,9 @@ func recolor(s []string, half bool) []string {
 	return out
 }
 
+// el aprendiz espectral: túnica azul, cara pálida
+var mageColors = map[byte]byte{'p': 'b', 'q': 'B', 'Q': 'i', 'c': 'u', 'C': 'U', 'y': 'B', 'N': 'i'}
+
 type sprite struct {
 	name string
 	art  []string
@@ -448,6 +677,12 @@ func sprites() []sprite {
 		{"bat1", bat1}, {"bat2", bat2},
 		{"swordR", sword}, {"swordD", transpose(sword)},
 		{"heart", heart}, {"heartHalf", recolor(heart, true)}, {"heartEmpty", recolor(heart, false)},
+		{"hound1", join(houndTop, houndLegsA)}, {"hound2", join(houndTop, houndLegsB)},
+		{"ghost1", join(ghostTop, ghostTailA)}, {"ghost2", join(ghostTop, ghostTailB)},
+		{"wisp1", wisp}, {"wisp2", swap(wisp, map[byte]byte{'b': 'F', 'B': 'Z'})},
+		{"mage1", swap(join(heroDownBody, legsA), mageColors)}, {"mage2", swap(join(heroDownBody, legsB), mageColors)},
+		{"archer1", overlay(join(skelBody, skelLegsA), bow)}, {"archer2", overlay(join(skelBody, skelLegsB), bow)},
+		{"orb", orb}, {"spikesDown", spikesDown}, {"spikesUp", spikesUp}, {"water", water}, {"fireRune", fireRune},
 	}
 }
 

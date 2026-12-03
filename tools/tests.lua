@@ -155,7 +155,7 @@ local boss
 for _, r in pairs(g.rooms) do if r.kind == "boss" then boss = r end end
 g.room = boss
 g:Populate()
-check("jefe en su sala", g.room.enemies[1].kind, "boss")
+check("jefe en su sala", g.room.enemies[1].kind, "slimeking")
 g.hero.x, g.hero.y = 1.6, 9.5
 run(g, IDLE, 60 * 4)
 check("el jefe invoca limos", #g.room.enemies > 1, true)
@@ -174,6 +174,198 @@ g.hero.x, g.hero.y = 7.5, 5.5
 g:Step(IDLE)
 check("la escalera baja al piso 2", g.depth, 2)
 check("el piso 2 empieza en su entrada", g.room.kind, "start")
+
+-- ============ fase 3: biomas, peligros, enemigos, élites y jefes ============
+check("bioma del piso 1", E.Biome(1).name, "Criptas")
+check("bioma del piso 4", E.Biome(4).name, "Bodegas inundadas")
+check("el abismo no termina", E.Biome(40).name, "Abismo del Vacío")
+for i, b in ipairs(E.BIOMES) do
+	for _, k in ipairs(b.mobs) do if not E.MOBS[k] then error("bioma " .. i .. " con enemigo desconocido " .. k) end end
+	if b.boss ~= "random" and not E.MOBS[b.boss] then error("bioma " .. i .. " sin jefe") end
+end
+ok("cada bioma con enemigos y jefe que existen")
+
+-- los peligros nunca tapan entradas ni el centro
+for seed = 1, 40 do
+	local t = E.New(seed)
+	t.depth = 1 + seed % 18
+	local rooms = E.Floor(t.rng, t.depth)
+	for _, r in pairs(rooms) do
+		for code in pairs(E.SAFE) do
+			local c = r.tiles[math.floor(code / 100)][code % 100]
+			if c == "^" or c == "~" or c == "*" then error("peligro en casilla segura, semilla " .. seed) end
+		end
+		if r.kind ~= "fight" then
+			for y = 1, E.H do for x = 1, E.W do
+				local c = r.tiles[y][x]
+				if c == "^" or c == "~" or c == "*" then error("peligro fuera de una sala de pelea") end
+			end end
+		end
+	end
+end
+ok("peligros solo en salas de pelea y lejos de puertas y centro")
+
+local function fresh(depth)
+	local t = E.New(11)
+	t.depth = depth or 1
+	t.room.cleared = false
+	t.room.enemies = {}
+	t.hero.x, t.hero.y = 3.5, 3.5
+	return t
+end
+
+-- pinchos: dañan solo levantados
+g = fresh()
+g.room.tiles[4][4] = "^"
+g.time = 1.0 -- bajados (ciclo 2,4 s, arriba los primeros 0,9)
+g:Step(IDLE)
+check("pinchos bajados no dañan", g.hero.hp, E.HERO.hp)
+g.time = 2.4
+g:Step(IDLE)
+check("pinchos levantados dañan", g.hero.hp, E.HERO.hp - 1)
+
+-- runa de fuego: avisa y después quema
+g = fresh()
+g.room.tiles[4][4] = "*"
+g.time = 2.0
+check("la runa avisa", g:RuneState(), "warn")
+g:Step(IDLE)
+check("avisando no quema", g.hero.hp, E.HERO.hp)
+g.time = 2.7
+g:Step(IDLE)
+check("la runa quema", g.hero.hp, E.HERO.hp - 1)
+
+-- agua: frena al que camina, no al que vuela
+g = fresh()
+g.hero.x = 5.5
+g:Step({ right = true })
+local dry = g.hero.x - 5.5
+g = fresh()
+g.hero.x = 5.5
+g.room.tiles[4][6] = "~"
+g:Step({ right = true })
+check("el agua frena", g.hero.x - 5.5 < dry * 0.7, true)
+
+-- arquero: avisa, dispara; la flecha daña; la espada la desvía; los pilares la frenan
+g = fresh()
+local a = g:Mob("archer", 8.5, 3.5)
+a.cd = 0.41
+g:Step(IDLE)
+check("el arquero avisa antes de disparar", a.tele, true)
+run(g, IDLE, 40)
+check("dispara", #g.shots >= 1, true)
+run(g, IDLE, 120)
+check("la flecha daña", g.hero.hp < E.HERO.hp, true)
+g = fresh()
+g.hero.fx, g.hero.fy, g.hero.invuln = 1, 0, 0
+g.shots = { { x = 4.6, y = 3.5, vx = -6, vy = 0, half = 0.15, dmg = 1 } }
+g:Step({ attack = true })
+check("la espada desvía la flecha", #g.shots, 0)
+check("sin daño", g.hero.hp, E.HERO.hp)
+g = fresh()
+g.room.tiles[4][7] = "P"
+g.shots = { { x = 7.9, y = 3.5, vx = -6, vy = 0, half = 0.15, dmg = 1 } }
+run(g, IDLE, 30)
+check("el pilar frena la flecha", #g.shots, 0)
+check("el pilar te cubre", g.hero.hp, E.HERO.hp)
+
+-- mastín: apunta alineado, embiste, choca y queda mareado
+g = fresh()
+g.hero.invuln = 999
+local m = g:Mob("hound", 10.5, 3.5)
+m.cd = 0
+g:Step(IDLE)
+check("el mastín apunta", m.state, "aim")
+run(g, IDLE, 31)
+check("embiste", m.state, "dash")
+run(g, IDLE, 120)
+check("choca y se marea", m.state == "dizzy" or m.state == "walk", true)
+
+-- chispa de maná: se enciende cerca y explota
+g = fresh()
+local w = g:Mob("wisp", 4.5, 3.5)
+g:Step(IDLE)
+check("la chispa se enciende", w.state, "fuse")
+run(g, IDLE, 50)
+check("explota y daña", g.hero.hp < E.HERO.hp, true)
+check("y desaparece", #g.room.enemies, 0)
+
+-- limo gordo: se divide en dos limos al morir
+g = fresh()
+local big = g:Mob("bigslime", 9.5, 7.5)
+big.hp = 0
+g:Step(IDLE)
+local slimes = 0
+for _, e in ipairs(g.room.enemies) do if e.kind == "slime" then slimes = slimes + 1 end end
+check("el limo gordo se divide en dos", slimes, 2)
+
+-- alma en pena: desvanecida no recibe golpes
+g = fresh()
+g.hero.fx, g.hero.fy, g.hero.invuln = 1, 0, 999
+local gh = g:Mob("ghost", 4.6, 3.5)
+gh.t = 2.5
+g:Step({ attack = true })
+check("desvanecida no recibe golpes", gh.hp, gh.maxHp)
+
+-- élites
+g = fresh(4)
+local base = g:Mob("skel", 9.5, 7.5)
+local tank = g:Mob("skel", 9.5, 8.5)
+g:MakeElite(tank, "armored")
+check("élite blindado con el doble de vida", tank.maxHp, base.maxHp * 2)
+local fast = g:Mob("skel", 9.5, 6.5)
+g:MakeElite(fast, "fast")
+check("élite veloz más rápido", fast.speed > base.speed, true)
+g.room.enemies = {}
+local vamp = g:Mob("slime", 3.9, 3.5)
+g:MakeElite(vamp, "vampiric")
+vamp.hp = 1
+g:Step(IDLE)
+check("élite vampírico se cura al pegarte", vamp.hp, 3)
+g = fresh()
+local ex = g:Mob("slime", 9.5, 7.5)
+g:MakeElite(ex, "explosive")
+ex.hp = 0
+g:Step(IDLE)
+check("élite explosivo deja una marca al morir", #g.marks, 1)
+
+-- cada jefe aparece en su bioma y pelea 12 s sin errores
+for i, b in ipairs(E.BIOMES) do
+	g = E.New(20 + i)
+	g.depth = (i - 1) * 3 + 3
+	for _, r in pairs(g.rooms) do if r.kind == "boss" then g.room = r end end
+	g.room.enemies = {}
+	g:Populate()
+	check("jefe del bioma " .. b.name, g.room.enemies[1].boss, true)
+	if b.boss == "dancer" then check("los bailarines son dos", #g.room.enemies, 2) end
+	g.hero.x, g.hero.y, g.hero.invuln = 2.5, 2.5, 1e9
+	for _ = 1, 60 * 12 do g:Step({ attack = true }) end
+end
+ok("los seis jefes pelean sin errores")
+
+-- resistencia: 30 partidas con teclas al azar por todos los biomas, sin errores
+local r = E.Rng(99)
+local keys = { "up", "down", "left", "right" }
+for seed = 1, 30 do
+	g = E.New(seed)
+	g.depth = 1 + (seed % 6) * 3
+	g.hero.maxHp, g.hero.hp = 1e9, 1e9
+	local inp = {}
+	for step = 1, 60 * 40 do
+		if step % 20 == 0 then
+			inp = { [keys[r(4)]] = true, attack = r(3) == 1 }
+			-- de vez en cuando, cruzar a otra sala para que se pueblen distintas
+			if r(10) == 1 and g.room.cleared then
+				local dir = next(g.room.doors)
+				if dir then g:Enter(dir) end
+			end
+			if r(8) == 1 then g.room.enemies = {} end
+		end
+		g:Step(inp)
+		g:Events()
+	end
+end
+ok("30 partidas al azar por todos los biomas sin errores")
 
 -- la interfaz se arma y dibuja sin errores
 ns.UI.Toggle()

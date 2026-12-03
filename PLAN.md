@@ -20,12 +20,12 @@ Este documento tiene dos partes:
 | 0 | Esqueleto: addon, ventana, teclado, tests | ✅ |
 | 1 | Combate base: moverse, espada, daño, retroceso, invulnerabilidad | ✅ |
 | 2 | Mazmorra: pisos generados, puertas que se abren al limpiar, jefe, escalera, minimapa, píxel-art | ✅ maqueteo |
-| 3 | Enemigos y biomas | |
+| 3 | Enemigos y biomas | ✅ |
 | 4 | Progresión dentro de la partida: experiencia, niveles, mejoras | |
 | 5 | Objetos y botín: drops, cofres, salas especiales, reliquias, objetos activos | |
-| 6 | Progreso entre partidas: guardado, desbloqueos, héroes por clase, logros | |
+| 6 | Progreso entre partidas: guardado, desbloqueos, elegir raza y clase, logros | |
 | 7 | Mazmorras en equipo (2 a 5 jugadores) | |
-| 8 | Rankings: reino, Cripta del Día y ranking mundial | |
+| 8 | Rankings: hermandad, reino y Cripta del Día | |
 | 9 | Pulido: sonido, efectos, menús, opciones, tutorial | |
 | 10 | Lanzamiento 1.0 | |
 
@@ -87,6 +87,7 @@ Este documento tiene dos partes:
 ### Fase 6: progreso entre partidas
 - **Guardar a mitad de partida** (semilla + estado), a prueba de cerrar el juego o aterrizar.
 - **Oro de reliquia** que queda al morir y un **árbol de desbloqueos**: nuevas reliquias en el botín, salas nuevas, mejoras iniciales.
+- **Elegir raza**: las 8 razas de WoW, cada una con su aspecto (piel, rasgos) y un rasgo racial pequeño; por defecto, tu raza real.
 - **Héroes por clase** (se desbloquean): Guerrero (espada y carga), Mago (proyectil y parpadeo), Cazador (arco y mascota), Pícaro (dagas rápidas y sigilo), Sacerdote (bastón y curación), con tu clase real como héroe inicial.
 - **Logros, bestiario** (enemigos vistos y derrotados) y **estadísticas**.
 - ✅ **Listo cuando**: después de 10 partidas siempre hay algo nuevo que desbloquear.
@@ -116,14 +117,9 @@ Este documento tiene dos partes:
 - **Contra trampas: repetición verificable**:
   - El motor es determinista: con la semilla y las teclas pulsadas se reproduce la partida exacta.
   - Las partidas del top se envían como «semilla + teclas comprimidas» y los otros addons las **vuelven a simular** para comprobar el puntaje antes de aceptarlo.
-- **Ranking mundial**, entre reinos y visible fuera del juego:
-  - Un addon no puede conectarse a internet, así que este ranking va por el programa `orbe.exe`, que ya existe y ya lee y escribe archivos del addon.
-  - El programa sube las repeticiones a un servidor pequeño (gratis en un plan básico) que las **vuelve a simular con el mismo motor en Lua** y publica la tabla en una página web.
-  - El top mundial vuelve al juego por el mismo camino que las respuestas del Orbe.
-  - Es opcional: el ranking del reino funciona sin el programa.
-  - Puntos abiertos: requiere mantener ese servidor, y antes de hacerlo hay que revisar las reglas del servidor de WoW Forever sobre programas externos.
+- Sin ranking mundial: todo queda dentro del juego, sin programas ni servidores externos.
 - **Temporadas**: rankings que se reinician cada mes, con un título o un adorno cosmético para el top.
-- ✅ **Listo cuando**: la Cripta del Día muestra un top del reino verificado y, con el programa, un top mundial en la web.
+- ✅ **Listo cuando**: la Cripta del Día muestra un top del reino verificado.
 
 ### Fase 9: pulido
 - **Sonido**: sonidos del propio juego (golpes, puertas, cofres, subida de nivel) y música de ambiente por bioma.

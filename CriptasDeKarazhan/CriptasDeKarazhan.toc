@@ -2,7 +2,7 @@
 ## Title: |cffb48cffCriptas de Karazhan|r
 ## Notes: Roguelite de acción: baja sala por sala por las criptas sin fondo de Karazhan. /karazhan
 ## Author: Deme
-## Version: 0.2.0
+## Version: 0.3.0
 ## SavedVariables: CriptasDeKarazhanDB
 
 SalaDeJuegos.lua

@@ -1,7 +1,7 @@
 -- Generado por tools/sprites. No editar: cambia el arte allá y vuelve a correrlo.
 local _, ns = ...
 ns = ns or {}
-ns.ATLAS = { file = "Interface\\AddOns\\CriptasDeKarazhan\\Media\\Atlas", cols = 8, size = 256, cell = 32 }
+ns.ATLAS = { file = "Interface\\AddOns\\CriptasDeKarazhan\\Media\\Atlas", cols = 16, size = 512, cell = 32 }
 ns.SPRITES = {
 	floor1 = 0,
 	floor2 = 1,
@@ -29,4 +29,19 @@ ns.SPRITES = {
 	heart = 23,
 	heartHalf = 24,
 	heartEmpty = 25,
+	hound1 = 26,
+	hound2 = 27,
+	ghost1 = 28,
+	ghost2 = 29,
+	wisp1 = 30,
+	wisp2 = 31,
+	mage1 = 32,
+	mage2 = 33,
+	archer1 = 34,
+	archer2 = 35,
+	orb = 36,
+	spikesDown = 37,
+	spikesUp = 38,
+	water = 39,
+	fireRune = 40,
 }
