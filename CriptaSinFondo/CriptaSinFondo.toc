@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: |cff7fd4a0Cripta sin Fondo|r
+## Notes: Roguelite de acción: baja por una cripta infinita, sala por sala. /cripta
+## Author: Deme
+## Version: 0.1.0
+## SavedVariables: CriptaSinFondoDB
+
+Engine.lua
+Core.lua
+UI.lua
