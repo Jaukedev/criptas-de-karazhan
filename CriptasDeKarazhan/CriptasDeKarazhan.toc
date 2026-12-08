@@ -7,6 +7,7 @@
 ## Notes-esES: Roguelite de acción: baja sala por sala por las criptas sin fondo de Karazhan. /karazhan
 ## Notes-esMX: Roguelite de acción: baja sala por sala por las criptas sin fondo de Karazhan. /karazhan
 ## Notes-ptBR: Roguelite de ação: desça sala por sala pelas criptas sem fundo de Karazhan. /karazhan
+## IconTexture: Interface/AddOns/CriptasDeKarazhan/Media/Icon
 ## Author: Deme
 ## Version: 1.2.0
 ## SavedVariables: CriptasDeKarazhanDB

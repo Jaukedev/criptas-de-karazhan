@@ -1162,7 +1162,7 @@ teamPanel:SetFrameLevel(menu:GetFrameLevel() + 10)
 teamPanel:EnableMouse(true)
 if teamPanel.SetBackdrop then
 	teamPanel:SetBackdrop({
-		bgFile = "Interface\Tooltips\UI-Tooltip-Background", edgeFile = "Interface\Tooltips\UI-Tooltip-Border",
+		bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 		tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 },
 	})
 	teamPanel:SetBackdropColor(0.06, 0.04, 0.1, 0.98)
@@ -1428,7 +1428,7 @@ end
 
 if _G.SalaDeJuegos then
 	SalaDeJuegos.Register({
-		id = "criptas", name = L["Criptas de Karazhan"], icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+		id = "criptas", name = L["Criptas de Karazhan"], icon = "Interface\\AddOns\\CriptasDeKarazhan\\Media\\Icon",
 		addon = "CriptasDeKarazhan", url = "github.com/Jaukedev/criptas-de-karazhan/releases",
 		desc = L["Roguelite: baja sala por sala por las criptas sin fondo"],
 		open = function() if not F:IsShown() then UI.Toggle() end end,
@@ -1447,7 +1447,7 @@ flyBtn:SetPoint("TOP", 0, -150)
 flyBtn:SetFrameStrata("HIGH")
 if flyBtn.SetBackdrop then
 	flyBtn:SetBackdrop({
-		bgFile = "Interface\Tooltips\UI-Tooltip-Background", edgeFile = "Interface\Tooltips\UI-Tooltip-Border",
+		bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 		tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 },
 	})
 	flyBtn:SetBackdropColor(0.08, 0.04, 0.14, 0.95)
@@ -1456,7 +1456,7 @@ end
 local flyIcon = flyBtn:CreateTexture(nil, "ARTWORK")
 flyIcon:SetSize(24, 24)
 flyIcon:SetPoint("LEFT", 6, 0)
-flyIcon:SetTexture("Interface\Icons\INV_Misc_Bone_HumanSkull_01")
+flyIcon:SetTexture("Interface\\AddOns\\CriptasDeKarazhan\\Media\\Icon")
 local flyText = flyBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 flyText:SetPoint("LEFT", flyIcon, "RIGHT", 6, 0)
 flyText:SetText(L["¿Una bajada a las Criptas mientras vuelas? |cffffd100Clic|r"])

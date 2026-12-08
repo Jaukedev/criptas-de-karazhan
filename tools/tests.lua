@@ -1143,11 +1143,13 @@ Party.Leave()
 
 -- idiomas: cada texto que pasa por L[...] tiene inglés y portugués
 do
-	local missing, BS = {}, string.char(92)
+	local missing, BS, broken = {}, string.char(92), {}
 	for _, f in ipairs({ "Core.lua", "Engine.lua", "Loot.lua", "Meta.lua", "Net.lua", "Party.lua", "Rank.lua", "UI.lua" }) do
 		local h = assert(io.open("../../CriptasDeKarazhan/" .. f, "rb"))
 		local src = h:read("*a")
 		h:close()
+		-- "Interface\Icons" con una sola barra no es una ruta: Lua se come la barra
+		for p in src:gmatch('"Interface' .. BS .. '[^' .. BS .. '][^"]*"') do broken[#broken + 1] = f .. ": " .. p end
 		for k in src:gmatch('L%["(.-[^' .. BS .. BS .. '])"%]') do
 			k = k:gsub(BS .. "n", "\n")
 			local t = ns.LT[k]
@@ -1155,4 +1157,5 @@ do
 		end
 	end
 	check("todo traducido", table.concat(missing, " | "), "")
+	check("rutas con doble barra", table.concat(broken, " | "), "")
 end
