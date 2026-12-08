@@ -1,11 +1,19 @@
 ## Interface: 16001
-## Title: |cffb48cffCriptas de Karazhan|r
-## Notes: Roguelite de acción: baja sala por sala por las criptas sin fondo de Karazhan. /karazhan
+## Title: |cffb48cffCrypts of Karazhan|r
+## Title-esES: |cffb48cffCriptas de Karazhan|r
+## Title-esMX: |cffb48cffCriptas de Karazhan|r
+## Title-ptBR: |cffb48cffCriptas de Karazhan|r
+## Notes: Action roguelite: fight room by room down the bottomless crypts of Karazhan. /karazhan
+## Notes-esES: Roguelite de acción: baja sala por sala por las criptas sin fondo de Karazhan. /karazhan
+## Notes-esMX: Roguelite de acción: baja sala por sala por las criptas sin fondo de Karazhan. /karazhan
+## Notes-ptBR: Roguelite de ação: desça sala por sala pelas criptas sem fundo de Karazhan. /karazhan
 ## Author: Deme
-## Version: 1.1.0
+## Version: 1.2.0
 ## SavedVariables: CriptasDeKarazhanDB
 
 SalaDeJuegos.lua
+Locale.lua
+Locale_T.lua
 Sprites.lua
 Engine.lua
 Loot.lua

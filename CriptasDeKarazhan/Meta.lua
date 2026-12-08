@@ -3,6 +3,7 @@
 
 local _, ns = ...
 ns = ns or {}
+local L = ns.L
 local E = ns.Engine
 local M = {}
 ns.Meta = M
@@ -10,14 +11,14 @@ local floor, min = math.floor, math.min
 
 -- Las 8 razas: aspecto (sprites "<id>Down1"...), tamaño al dibujar y un rasgo racial pequeño.
 M.RACES = {
-	{ id = "human", name = "Humano", token = "Human", text = "Espíritu humano: +10% de experiencia", xp = 1.1 },
-	{ id = "dwarf", name = "Enano", token = "Dwarf", text = "Buscar tesoros: +8% de botín", stats = { luck = 8 }, size = 0.9 },
-	{ id = "nightelf", name = "Elfo de la noche", token = "NightElf", text = "Presteza: +6% de esquivar", stats = { armor = 6 } },
-	{ id = "gnome", name = "Gnomo", token = "Gnome", text = "Mente expansiva: +2 de maná", stats = { maxMana = 2 }, size = 0.82 },
-	{ id = "orc", name = "Orco", token = "Orc", text = "Furia sangrienta: +25% de daño", stats = { dmg = 0.25 } },
-	{ id = "undead", name = "No-muerto", token = "Scourge", text = "Canibalizar: +6% de curarte al matar", stats = { steal = 6 } },
-	{ id = "tauren", name = "Tauren", token = "Tauren", text = "Resistencia: +1 corazón", stats = { maxHp = 2 }, size = 1.15 },
-	{ id = "troll", name = "Trol", token = "Troll", text = "Rabiar: espada 8% más rápida", stats = { cd = 0.92 } },
+	{ id = "human", name = L["Humano"], token = "Human", text = L["Espíritu humano: +10% de experiencia"], xp = 1.1 },
+	{ id = "dwarf", name = L["Enano"], token = "Dwarf", text = L["Buscar tesoros: +8% de botín"], stats = { luck = 8 }, size = 0.9 },
+	{ id = "nightelf", name = L["Elfo de la noche"], token = "NightElf", text = L["Presteza: +6% de esquivar"], stats = { armor = 6 } },
+	{ id = "gnome", name = L["Gnomo"], token = "Gnome", text = L["Mente expansiva: +2 de maná"], stats = { maxMana = 2 }, size = 0.82 },
+	{ id = "orc", name = L["Orco"], token = "Orc", text = L["Furia sangrienta: +25% de daño"], stats = { dmg = 0.25 } },
+	{ id = "undead", name = L["No-muerto"], token = "Scourge", text = L["Canibalizar: +6% de curarte al matar"], stats = { steal = 6 } },
+	{ id = "tauren", name = L["Tauren"], token = "Tauren", text = L["Resistencia: +1 corazón"], stats = { maxHp = 2 }, size = 1.15 },
+	{ id = "troll", name = L["Trol"], token = "Troll", text = L["Rabiar: espada 8% más rápida"], stats = { cd = 0.92 } },
 }
 M.RACE = {}
 for _, r in ipairs(M.RACES) do M.RACE[r.id] = r end
@@ -31,11 +32,11 @@ local RACE_LIKE = {
 
 -- Las clases: color de la túnica, objeto inicial y un ajuste. La tuya se juega gratis.
 M.CLASSES = {
-	{ id = "warrior", name = "Guerrero", color = { 0.78, 0.61, 0.43 }, icon = "ClassIcon_Warrior", active = "charge", stats = { maxHp = 2, armor = 5 }, text = "Más vida y armadura; Carga" },
-	{ id = "mage", name = "Mago", color = { 0.45, 0.8, 1 }, icon = "ClassIcon_Mage", active = "blink", stats = { maxMana = 2, crit = 5 }, text = "Más maná y crítico; Parpadeo" },
-	{ id = "hunter", name = "Cazador", color = { 0.67, 0.83, 0.45 }, icon = "ClassIcon_Hunter", active = "bow", stats = { speed = 1.06, luck = 4 }, text = "Rápido y con suerte; Arco" },
-	{ id = "rogue", name = "Pícaro", color = { 1, 0.96, 0.41 }, icon = "ClassIcon_Rogue", active = "vanish", stats = { cd = 0.8, crit = 8, reach = -0.15 }, text = "Dagas rápidas y críticas; Esfumarse" },
-	{ id = "priest", name = "Sacerdote", color = { 1, 1, 1 }, icon = "ClassIcon_Priest", active = "heal", stats = { maxMana = 2 }, text = "Más maná; Sanación" },
+	{ id = "warrior", name = L["Guerrero"], color = { 0.78, 0.61, 0.43 }, icon = "ClassIcon_Warrior", active = "charge", stats = { maxHp = 2, armor = 5 }, text = L["Más vida y armadura; Carga"] },
+	{ id = "mage", name = L["Mago"], color = { 0.45, 0.8, 1 }, icon = "ClassIcon_Mage", active = "blink", stats = { maxMana = 2, crit = 5 }, text = L["Más maná y crítico; Parpadeo"] },
+	{ id = "hunter", name = L["Cazador"], color = { 0.67, 0.83, 0.45 }, icon = "ClassIcon_Hunter", active = "bow", stats = { speed = 1.06, luck = 4 }, text = L["Rápido y con suerte; Arco"] },
+	{ id = "rogue", name = L["Pícaro"], color = { 1, 0.96, 0.41 }, icon = "ClassIcon_Rogue", active = "vanish", stats = { cd = 0.8, crit = 8, reach = -0.15 }, text = L["Dagas rápidas y críticas; Esfumarse"] },
+	{ id = "priest", name = L["Sacerdote"], color = { 1, 1, 1 }, icon = "ClassIcon_Priest", active = "heal", stats = { maxMana = 2 }, text = L["Más maná; Sanación"] },
 }
 M.CLASS = {}
 for _, c in ipairs(M.CLASSES) do M.CLASS[c.id] = c end
@@ -52,19 +53,19 @@ function M.TokenClass(token) return CLASS_LIKE[token or ""] or "warrior" end
 
 -- Desbloqueos con polvo arcano (lo que ganas en cada partida, aunque mueras)
 M.UNLOCKS = {
-	{ id = "bombs", name = "Bolsa de pólvora", text = "Empiezas con 2 bombas más", cost = 15 },
-	{ id = "key", name = "Llave de la cripta", text = "Empiezas con 1 llave", cost = 15 },
-	{ id = "gold", name = "Ahorros", text = "Empiezas con 10 de oro", cost = 20 },
-	{ id = "challenge", name = "Salas de desafío", text = "Aparecen salas de desafío con cofre", cost = 25 },
-	{ id = "mana", name = "Reserva arcana", text = "Empiezas con 2 de maná más", cost = 25 },
-	{ id = "vigor", name = "Vigor inicial", text = "Empiezas con 1 corazón más", cost = 30 },
-	{ id = "luck", name = "Herradura", text = "+5% de botín", cost = 35 },
-	{ id = "warrior", name = "Clase: Guerrero", text = "Juega como Guerrero", cost = 40, class = true },
-	{ id = "mage", name = "Clase: Mago", text = "Juega como Mago", cost = 40, class = true },
-	{ id = "hunter", name = "Clase: Cazador", text = "Juega como Cazador", cost = 40, class = true },
-	{ id = "rogue", name = "Clase: Pícaro", text = "Juega como Pícaro", cost = 40, class = true },
-	{ id = "priest", name = "Clase: Sacerdote", text = "Juega como Sacerdote", cost = 40, class = true },
-	{ id = "vault", name = "Bóveda de Karazhan", text = "Reliquias épicas y legendarias en el botín", cost = 60 },
+	{ id = "bombs", name = L["Bolsa de pólvora"], text = L["Empiezas con 2 bombas más"], cost = 15 },
+	{ id = "key", name = L["Llave de la cripta"], text = L["Empiezas con 1 llave"], cost = 15 },
+	{ id = "gold", name = L["Ahorros"], text = L["Empiezas con 10 de oro"], cost = 20 },
+	{ id = "challenge", name = L["Salas de desafío"], text = L["Aparecen salas de desafío con cofre"], cost = 25 },
+	{ id = "mana", name = L["Reserva arcana"], text = L["Empiezas con 2 de maná más"], cost = 25 },
+	{ id = "vigor", name = L["Vigor inicial"], text = L["Empiezas con 1 corazón más"], cost = 30 },
+	{ id = "luck", name = L["Herradura"], text = L["+5% de botín"], cost = 35 },
+	{ id = "warrior", name = L["Clase: Guerrero"], text = L["Juega como Guerrero"], cost = 40, class = true },
+	{ id = "mage", name = L["Clase: Mago"], text = L["Juega como Mago"], cost = 40, class = true },
+	{ id = "hunter", name = L["Clase: Cazador"], text = L["Juega como Cazador"], cost = 40, class = true },
+	{ id = "rogue", name = L["Clase: Pícaro"], text = L["Juega como Pícaro"], cost = 40, class = true },
+	{ id = "priest", name = L["Clase: Sacerdote"], text = L["Juega como Sacerdote"], cost = 40, class = true },
+	{ id = "vault", name = L["Bóveda de Karazhan"], text = L["Reliquias épicas y legendarias en el botín"], cost = 60 },
 }
 M.UNLOCK = {}
 for _, u in ipairs(M.UNLOCKS) do M.UNLOCK[u.id] = u end
@@ -72,25 +73,25 @@ local START = { bombs = { bombs = 2 }, key = { keys = 1 }, gold = { gold = 10 },
 
 -- Logros: cada uno da 10 de polvo. check(db, g, ev): true cuando se cumple.
 M.ACHIEVEMENTS = {
-	{ id = "floor3", name = "Bajando", text = "Llega al piso 3", check = function(_, g) return g.depth >= 3 end },
-	{ id = "floor6", name = "Bodeguero", text = "Llega al piso 6", check = function(_, g) return g.depth >= 6 end },
-	{ id = "floor10", name = "Ratón de biblioteca", text = "Llega al piso 10", check = function(_, g) return g.depth >= 10 end },
-	{ id = "floor16", name = "Al Abismo", text = "Llega al piso 16", check = function(_, g) return g.depth >= 16 end },
-	{ id = "boss", name = "Primer jefe", text = "Derrota a un jefe", check = function(db) return db.stats.bosses >= 1 end },
-	{ id = "allbosses", name = "Cazajefes", text = "Derrota a los 5 jefes", check = function(db)
+	{ id = "floor3", name = L["Bajando"], text = L["Llega al piso 3"], check = function(_, g) return g.depth >= 3 end },
+	{ id = "floor6", name = L["Bodeguero"], text = L["Llega al piso 6"], check = function(_, g) return g.depth >= 6 end },
+	{ id = "floor10", name = L["Ratón de biblioteca"], text = L["Llega al piso 10"], check = function(_, g) return g.depth >= 10 end },
+	{ id = "floor16", name = L["Al Abismo"], text = L["Llega al piso 16"], check = function(_, g) return g.depth >= 16 end },
+	{ id = "boss", name = L["Primer jefe"], text = L["Derrota a un jefe"], check = function(db) return db.stats.bosses >= 1 end },
+	{ id = "allbosses", name = L["Cazajefes"], text = L["Derrota a los 5 jefes"], check = function(db)
 		for _, b in ipairs(E.BOSSES) do if (db.beast[b] or {}).kills == nil or db.beast[b].kills < 1 then return false end end
 		return true
 	end },
-	{ id = "kills100", name = "Exterminador", text = "Derrota a 100 enemigos en total", check = function(db) return db.stats.kills >= 100 end },
-	{ id = "kills1000", name = "Plaga de la cripta", text = "Derrota a 1000 enemigos en total", check = function(db) return db.stats.kills >= 1000 end },
-	{ id = "set", name = "Coleccionista", text = "Completa un conjunto", check = function(_, _, ev) return ev == "set" end },
-	{ id = "relics10", name = "Acaparador", text = "10 reliquias en una partida", check = function(_, g) return #g.hero.relics >= 10 end },
-	{ id = "secret", name = "Pasaje secreto", text = "Abre una sala secreta", check = function(_, _, ev) return ev == "secret" end },
-	{ id = "buy", name = "Buen cliente", text = "Compra en la tienda", check = function(_, _, ev) return ev == "buy" end },
-	{ id = "altar", name = "Devoto", text = "Usa un santuario", check = function(_, _, ev) return ev == "altar" end },
-	{ id = "phoenix", name = "Renacido", text = "Revive con la Pluma de Fénix", check = function(_, _, ev) return ev == "phoenix" end },
-	{ id = "level10", name = "Veterano", text = "Llega a nivel 10 en una partida", check = function(_, g) return g.hero.level >= 10 end },
-	{ id = "races4", name = "Ciudadano de Azeroth", text = "Juega con 4 razas distintas", check = function(db)
+	{ id = "kills100", name = L["Exterminador"], text = L["Derrota a 100 enemigos en total"], check = function(db) return db.stats.kills >= 100 end },
+	{ id = "kills1000", name = L["Plaga de la cripta"], text = L["Derrota a 1000 enemigos en total"], check = function(db) return db.stats.kills >= 1000 end },
+	{ id = "set", name = L["Coleccionista"], text = L["Completa un conjunto"], check = function(_, _, ev) return ev == "set" end },
+	{ id = "relics10", name = L["Acaparador"], text = L["10 reliquias en una partida"], check = function(_, g) return #g.hero.relics >= 10 end },
+	{ id = "secret", name = L["Pasaje secreto"], text = L["Abre una sala secreta"], check = function(_, _, ev) return ev == "secret" end },
+	{ id = "buy", name = L["Buen cliente"], text = L["Compra en la tienda"], check = function(_, _, ev) return ev == "buy" end },
+	{ id = "altar", name = L["Devoto"], text = L["Usa un santuario"], check = function(_, _, ev) return ev == "altar" end },
+	{ id = "phoenix", name = L["Renacido"], text = L["Revive con la Pluma de Fénix"], check = function(_, _, ev) return ev == "phoenix" end },
+	{ id = "level10", name = L["Veterano"], text = L["Llega a nivel 10 en una partida"], check = function(_, g) return g.hero.level >= 10 end },
+	{ id = "races4", name = L["Ciudadano de Azeroth"], text = L["Juega con 4 razas distintas"], check = function(db)
 		local n = 0
 		for _ in pairs(db.races) do n = n + 1 end
 		return n >= 4

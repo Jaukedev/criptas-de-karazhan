@@ -1140,3 +1140,19 @@ check("se suma con apellido", Party.lobby.list[2].name, "Beto Paz")
 Party.Start(9)
 check("lista con apellidos", psent[#psent][1], "G 9 Ana Sol:human:warrior,Beto Paz:orc:hunter")
 Party.Leave()
+
+-- idiomas: cada texto que pasa por L[...] tiene inglés y portugués
+do
+	local missing, BS = {}, string.char(92)
+	for _, f in ipairs({ "Core.lua", "Engine.lua", "Loot.lua", "Meta.lua", "Net.lua", "Party.lua", "Rank.lua", "UI.lua" }) do
+		local h = assert(io.open("../../CriptasDeKarazhan/" .. f, "rb"))
+		local src = h:read("*a")
+		h:close()
+		for k in src:gmatch('L%["(.-[^' .. BS .. BS .. '])"%]') do
+			k = k:gsub(BS .. "n", "\n")
+			local t = ns.LT[k]
+			if not (t and t[1] and t[2]) then missing[#missing + 1] = k end
+		end
+	end
+	check("todo traducido", table.concat(missing, " | "), "")
+end

@@ -9,6 +9,7 @@
 
 local _, ns = ...
 ns = ns or {}
+local L = ns.L
 local E = {}
 ns.Engine = E
 
@@ -22,35 +23,35 @@ E.SHOT_SPEED = 6
 
 -- Enemigos. ai: chase · flutter · stalk · ghost · charge · explode · shoot · blink · boss_*
 E.MOBS = {
-	slime = { name = "Limo de la cripta", half = 0.38, speed = 2.0, hp = 3, dmg = 1, ai = "chase", cost = 1 },
-	bat = { name = "Murciélago", half = 0.3, speed = 3.4, hp = 1, dmg = 1, ai = "flutter", cost = 1, fly = true },
-	skel = { name = "Esqueleto", half = 0.36, speed = 2.7, hp = 4, dmg = 1, ai = "stalk", cost = 2 },
-	ghost = { name = "Alma en pena", half = 0.36, speed = 1.7, hp = 3, dmg = 1, ai = "ghost", cost = 2, fly = true },
-	hound = { name = "Mastín espectral", half = 0.4, speed = 2.2, hp = 4, dmg = 1, ai = "charge", cost = 2, dash = 9 },
-	wisp = { name = "Chispa de maná", half = 0.3, speed = 2.6, hp = 2, dmg = 2, ai = "explode", cost = 2, fly = true },
-	archer = { name = "Arquero esquelético", half = 0.36, speed = 2.0, hp = 3, dmg = 1, ai = "shoot", cost = 2 },
-	mage = { name = "Aprendiz espectral", half = 0.36, speed = 0, hp = 3, dmg = 1, ai = "blink", cost = 3 },
-	bigslime = { name = "Limo gordo", half = 0.55, speed = 1.5, hp = 6, dmg = 1, ai = "chase", cost = 3, split = "slime" },
+	slime = { name = L["Limo de la cripta"], half = 0.38, speed = 2.0, hp = 3, dmg = 1, ai = "chase", cost = 1 },
+	bat = { name = L["Murciélago"], half = 0.3, speed = 3.4, hp = 1, dmg = 1, ai = "flutter", cost = 1, fly = true },
+	skel = { name = L["Esqueleto"], half = 0.36, speed = 2.7, hp = 4, dmg = 1, ai = "stalk", cost = 2 },
+	ghost = { name = L["Alma en pena"], half = 0.36, speed = 1.7, hp = 3, dmg = 1, ai = "ghost", cost = 2, fly = true },
+	hound = { name = L["Mastín espectral"], half = 0.4, speed = 2.2, hp = 4, dmg = 1, ai = "charge", cost = 2, dash = 9 },
+	wisp = { name = L["Chispa de maná"], half = 0.3, speed = 2.6, hp = 2, dmg = 2, ai = "explode", cost = 2, fly = true },
+	archer = { name = L["Arquero esquelético"], half = 0.36, speed = 2.0, hp = 3, dmg = 1, ai = "shoot", cost = 2 },
+	mage = { name = L["Aprendiz espectral"], half = 0.36, speed = 0, hp = 3, dmg = 1, ai = "blink", cost = 3 },
+	bigslime = { name = L["Limo gordo"], half = 0.55, speed = 1.5, hp = 6, dmg = 1, ai = "chase", cost = 3, split = "slime" },
 	-- jefes (uno por bioma)
-	slimeking = { name = "Limo Arcano", half = 0.85, speed = 1.5, hp = 14, dmg = 2, ai = "boss_slime", heavy = true, boss = true },
-	cellarlord = { name = "Señor de las Bodegas", half = 0.8, speed = 1.8, hp = 18, dmg = 2, ai = "boss_charge", heavy = true, boss = true, dash = 11 },
-	librarian = { name = "Bibliotecario Espectral", half = 0.75, speed = 0, hp = 18, dmg = 2, ai = "boss_spiral", heavy = true, boss = true, fly = true },
-	dancer = { name = "Bailarín Espectral", half = 0.6, speed = 2.4, hp = 11, dmg = 1, ai = "boss_dance", heavy = true, boss = true },
-	astrologer = { name = "Astrólogo Loco", half = 0.75, speed = 0, hp = 22, dmg = 2, ai = "boss_stars", heavy = true, boss = true },
+	slimeking = { name = L["Limo Arcano"], half = 0.85, speed = 1.5, hp = 14, dmg = 2, ai = "boss_slime", heavy = true, boss = true },
+	cellarlord = { name = L["Señor de las Bodegas"], half = 0.8, speed = 1.8, hp = 18, dmg = 2, ai = "boss_charge", heavy = true, boss = true, dash = 11 },
+	librarian = { name = L["Bibliotecario Espectral"], half = 0.75, speed = 0, hp = 18, dmg = 2, ai = "boss_spiral", heavy = true, boss = true, fly = true },
+	dancer = { name = L["Bailarín Espectral"], half = 0.6, speed = 2.4, hp = 11, dmg = 1, ai = "boss_dance", heavy = true, boss = true },
+	astrologer = { name = L["Astrólogo Loco"], half = 0.75, speed = 0, hp = 22, dmg = 2, ai = "boss_stars", heavy = true, boss = true },
 }
 
 -- Biomas: cambian cada 3 pisos; el último no termina.
 E.BIOMES = {
-	{ name = "Criptas", hazard = "^", mobs = { "slime", "bat", "skel", "ghost" }, boss = "slimeking" },
-	{ name = "Bodegas inundadas", hazard = "~", mobs = { "slime", "bat", "hound", "wisp", "bigslime" }, boss = "cellarlord" },
-	{ name = "Biblioteca del Guardián", hazard = "*", mobs = { "mage", "ghost", "bat", "archer", "wisp" }, boss = "librarian" },
-	{ name = "Salón de Baile Espectral", hazard = "^", mobs = { "ghost", "skel", "archer", "mage", "hound" }, boss = "dancer" },
-	{ name = "Observatorio", hazard = "*", mobs = { "mage", "wisp", "archer", "hound", "bigslime" }, boss = "astrologer" },
-	{ name = "Abismo del Vacío", hazard = "mix", mobs = { "skel", "ghost", "hound", "wisp", "archer", "mage", "bigslime" }, boss = "random" },
+	{ name = L["Criptas"], hazard = "^", mobs = { "slime", "bat", "skel", "ghost" }, boss = "slimeking" },
+	{ name = L["Bodegas inundadas"], hazard = "~", mobs = { "slime", "bat", "hound", "wisp", "bigslime" }, boss = "cellarlord" },
+	{ name = L["Biblioteca del Guardián"], hazard = "*", mobs = { "mage", "ghost", "bat", "archer", "wisp" }, boss = "librarian" },
+	{ name = L["Salón de Baile Espectral"], hazard = "^", mobs = { "ghost", "skel", "archer", "mage", "hound" }, boss = "dancer" },
+	{ name = L["Observatorio"], hazard = "*", mobs = { "mage", "wisp", "archer", "hound", "bigslime" }, boss = "astrologer" },
+	{ name = L["Abismo del Vacío"], hazard = "mix", mobs = { "skel", "ghost", "hound", "wisp", "archer", "mage", "bigslime" }, boss = "random" },
 }
 E.BOSSES = { "slimeking", "cellarlord", "librarian", "dancer", "astrologer" }
 E.AFFIXES = { "fast", "armored", "vampiric", "explosive" }
-E.AFFIX_NAME = { fast = "Veloz", armored = "Blindado", vampiric = "Vampírico", explosive = "Explosivo" }
+E.AFFIX_NAME = { fast = L["Veloz"], armored = L["Blindado"], vampiric = L["Vampírico"], explosive = L["Explosivo"] }
 
 local floor, abs, sqrt, min, max, cos, sin, pi = math.floor, math.abs, math.sqrt, math.min, math.max, math.cos, math.sin, math.pi
 

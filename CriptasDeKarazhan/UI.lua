@@ -3,6 +3,7 @@
 
 local _, ns = ...
 ns = ns or {}
+local L = ns.L
 local C, E, A = ns.Core, ns.Engine, ns.ATLAS
 local UI = {}
 ns.UI = UI
@@ -29,7 +30,7 @@ header:SetSize(320, 64)
 header:SetPoint("TOP", 0, 12)
 local title = F:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 title:SetPoint("TOP", header, "TOP", 0, -14)
-title:SetText("Criptas de Karazhan")
+title:SetText(L["Criptas de Karazhan"])
 local close = CreateFrame("Button", nil, F, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -4, -4)
 F:SetPoint("CENTER", 0, 40)
@@ -310,7 +311,7 @@ local mapCells = {}
 local MAP_COLOR = { treasure = { 0.95, 0.8, 0.2 }, shop = { 0.3, 0.8, 0.35 }, shrine = { 0.4, 0.75, 1 }, secret = { 0.8, 0.4, 1 } }
 local help = F:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 help:SetPoint("BOTTOMLEFT", PAD, PAD - 2)
-help:SetText("WASD mover · Espacio espada · Q objeto · E bomba · 1/2/3 mejora · P pausa · Esc cerrar")
+help:SetText(L["WASD mover · Espacio espada · Q objeto · E bomba · 1/2/3 mejora · P pausa · Esc cerrar"])
 
 local function drawMap(g)
 	local n = 0
@@ -418,7 +419,7 @@ end
 -- cartas para elegir mejora (teclas 1, 2, 3 o clic)
 local cardTitle = board:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 cardTitle:SetPoint("TOP", 0, -48)
-cardTitle:SetText("¡Subes de nivel! Elige una mejora")
+cardTitle:SetText(L["¡Subes de nivel! Elige una mejora"])
 local cards = {}
 for i = 1, 3 do
 	local c = CreateFrame("Button", nil, board, "BackdropTemplate")
@@ -488,7 +489,7 @@ end
 
 -- El panel lateral (aparte de UI.Draw: el Lua de WoW deja 60 upvalues por función)
 local function drawPanel(g, h)
-	depthText:SetText(("Piso %d"):format(g.depth))
+	depthText:SetText((L["Piso %d"]):format(g.depth))
 	biomeText:SetText(g:Biome().name)
 	for i = 1, #hearts > h.maxHp / 2 and #hearts or h.maxHp / 2 do
 		local tex = heart(i)
@@ -499,15 +500,15 @@ local function drawPanel(g, h)
 	res.key:SetText(h.keys)
 	res.bomb:SetText(h.bombs)
 	manaFill:SetWidth(math.max(1, (SIDE - 4) * math.min(1, h.mana / h.maxMana)))
-	manaText:SetText(("Maná %d/%d"):format(h.mana, h.maxMana))
+	manaText:SetText((L["Maná %d/%d"]):format(h.mana, h.maxMana))
 	xpFill:SetWidth(math.max(1, (SIDE - 4) * h.xp / E.XpNeed(h.level)))
-	levelText:SetText(("Nivel %d  |cff999999%d/%d px|r"):format(h.level, floor(h.xp), E.XpNeed(h.level)))
+	levelText:SetText((L["Nivel %d  |cff999999%d/%d px|r"]):format(h.level, floor(h.xp), E.XpNeed(h.level)))
 	if activeSlot.id ~= h.active then
 		activeSlot.id = h.active
 		local A = h.active and E.ACTIVES[h.active]
 		activeSlot.icon:SetTexture(A and ("Interface\\Icons\\" .. A.icon) or nil)
 		activeSlot.edge:SetColorTexture(1, 0.82, 0, A and 1 or 0)
-		activeSlot.show = A and function(self) tip(self, A.name .. " (Q)", "ffd100", A.text, ("Cuesta %d de maná"):format(A.cost)) end
+		activeSlot.show = A and function(self) tip(self, A.name .. " (Q)", "ffd100", A.text, (L["Cuesta %d de maná"]):format(A.cost)) end
 	end
 	activeCost:SetText(h.active and math.max(1, E.ACTIVES[h.active].cost - (h.has.cheapMana and 1 or 0)) or "")
 	for i = 1, math.max(#h.relics, #relicSlots) do
@@ -524,20 +525,20 @@ local function drawPanel(g, h)
 		s:SetShown(id ~= nil)
 	end
 	if g.team then
-		killsText:SetText(("Equipo · puntaje %d"):format(ns.Party.Score(g.team)))
+		killsText:SetText((L["Equipo · puntaje %d"]):format(ns.Party.Score(g.team)))
 		local lines = {}
 		for _, m in ipairs(g.team.members) do
 			local t = g.team.mates[m.name]
 			if t then
-				lines[#lines + 1] = t.over and ("|cff808080%s · caído en el piso %d|r"):format(m.name, t.depth)
-					or ("%s · piso %d · %d/%d"):format(m.name, t.depth, t.hp, t.maxHp)
+				lines[#lines + 1] = t.over and (L["|cff808080%s · caído en el piso %d|r"]):format(m.name, t.depth)
+					or (L["%s · piso %d · %d/%d"]):format(m.name, t.depth, t.hp, t.maxHp)
 			end
 		end
 		teamText:SetText(table.concat(lines, "\n"))
 	elseif g.mode then
-		killsText:SetText(("%s · puntaje %d"):format(ns.Rank.MODES[g.mode], ns.Rank.Score(g)))
+		killsText:SetText((L["%s · puntaje %d"]):format(ns.Rank.MODES[g.mode], ns.Rank.Score(g)))
 	else
-		killsText:SetText(("Derrotados %d · Récord: piso %d"):format(g.kills, math.max(ns.db and ns.db.best or 0, g.depth)))
+		killsText:SetText((L["Derrotados %d · Récord: piso %d"]):format(g.kills, math.max(ns.db and ns.db.best or 0, g.depth)))
 	end
 	teamText:SetShown(g.team ~= nil)
 	drawMap(g)
@@ -567,7 +568,7 @@ function UI.Draw()
 		elseif k == "altar" or k == "altarUsed" then
 			local tex = sprite("altar", p.x, p.y, 1.1)
 			if k == "altarUsed" then tex:SetVertexColor(0.45, 0.45, 0.5) end
-			if k == "altar" and near(h, p) then label("|cff80c0ffSantuario|r: da 1 corazón, recibe una mejora", p.x, p.y + 0.9) end
+			if k == "altar" and near(h, p) then label(L["|cff80c0ffSantuario|r: da 1 corazón, recibe una mejora"], p.x, p.y + 0.9) end
 		elseif k == "relic" or k == "active" then
 			local item = k == "relic" and E.RELIC[p.id] or E.ACTIVES[p.id]
 			local color = k == "relic" and E.RARITY[item.rarity].color or "ffd100"
@@ -582,7 +583,7 @@ function UI.Draw()
 		end
 		if p.price then
 			local price = g:Price(p)
-			label(("%s%d oro|r"):format(h.gold >= price and "|cffffd100" or "|cffff5050", price), p.x, p.y + 0.75)
+			label((L["%s%d oro|r"]):format(h.gold >= price and "|cffffd100" or "|cffff5050", price), p.x, p.y + 0.75)
 		end
 	end
 	for _, b in ipairs(g.bombs) do
@@ -697,12 +698,12 @@ function UI.Draw()
 	msg:SetShown(g.over or paused or gamePaused)
 	cardTitle:SetShown(g.choice ~= nil and not paused)
 	if g.over then
-		local team = g.team and ("\n|cffffd100Equipo: %d puntos%s|r"):format(ns.Party.Score(g.team), ns.Party.AllOver(g.team) and "" or " (siguen bajando)") or ""
-		msg:SetText(("Caíste en el piso %d\n|cffb48cff+%d de polvo arcano|r%s\n\n|cffffffffR para volver al campamento|r"):format(g.depth, lastDust or 0, team))
+		local team = g.team and (L["\n|cffffd100Equipo: %d puntos%s|r"]):format(ns.Party.Score(g.team), ns.Party.AllOver(g.team) and "" or L[" (siguen bajando)"]) or ""
+		msg:SetText((L["Caíste en el piso %d\n|cffb48cff+%d de polvo arcano|r%s\n\n|cffffffffR para volver al campamento|r"]):format(g.depth, lastDust or 0, team))
 	elseif paused then
-		msg:SetText("En combate: la cripta espera")
+		msg:SetText(L["En combate: la cripta espera"])
 	elseif gamePaused then
-		msg:SetText("Pausa\n\n|cffffffffP para seguir|r")
+		msg:SetText(L["Pausa\n\n|cffffffffP para seguir|r"])
 	end
 	fadeTex:SetAlpha(math.max(0, fade / 0.25))
 	banner:SetShown(bannerFor > 0)
@@ -777,18 +778,18 @@ hintBg:SetPoint("TOPLEFT", hintText, "TOPLEFT", -8, 5)
 hintBg:SetPoint("BOTTOMRIGHT", hintText, "BOTTOMRIGHT", 8, -5)
 local hintFor = 0
 local HINTS = {
-	start = "Muévete con WASD o las flechas. Espacio o J: espada.",
-	locked = "La sala se cerró: derrota a todos los enemigos para abrir las puertas.",
-	clear = "¡Puertas abiertas! Busca la sala del jefe: es la morada del mapa.",
-	pickup = "Q usa tu objeto (gasta maná, la barra azul) · E pone una bomba.",
-	boss = "El jefe guarda la escalera al piso siguiente.",
-	stairs = "Pisa la escalera para bajar. Bajando curas 1 corazón.",
-	cracked = "Ese muro agrietado esconde algo: ponle una bomba con E.",
-	shop = "Tienda: toca lo que quieras comprar. El precio está en oro.",
-	treasure = "Sala del tesoro: toma lo que hay en el pedestal.",
-	shrine = "Santuario: das 1 corazón de vida a cambio de una mejora.",
-	level = "¡Subes de nivel! Elige una mejora con 1, 2 o 3.",
-	pause = "P pausa la partida. Esc cierra la ventana y la partida espera.",
+	start = L["Muévete con WASD o las flechas. Espacio o J: espada."],
+	locked = L["La sala se cerró: derrota a todos los enemigos para abrir las puertas."],
+	clear = L["¡Puertas abiertas! Busca la sala del jefe: es la morada del mapa."],
+	pickup = L["Q usa tu objeto (gasta maná, la barra azul) · E pone una bomba."],
+	boss = L["El jefe guarda la escalera al piso siguiente."],
+	stairs = L["Pisa la escalera para bajar. Bajando curas 1 corazón."],
+	cracked = L["Ese muro agrietado esconde algo: ponle una bomba con E."],
+	shop = L["Tienda: toca lo que quieras comprar. El precio está en oro."],
+	treasure = L["Sala del tesoro: toma lo que hay en el pedestal."],
+	shrine = L["Santuario: das 1 corazón de vida a cambio de una mejora."],
+	level = L["¡Subes de nivel! Elige una mejora con 1, 2 o 3."],
+	pause = L["P pausa la partida. Esc cierra la ventana y la partida espera."],
 }
 local function hint(id)
 	local db = ns.db
@@ -840,24 +841,24 @@ local function onEvent(ev)
 	local name = ev[1]
 	polish(ev)
 	if ns.db then
-		for _, a in ipairs(ns.Meta.OnEvent(ns.db, game, ev)) do say(("|cffffd100Logro: %s|r\n%s"):format(a.name, a.text), 2.5) end
+		for _, a in ipairs(ns.Meta.OnEvent(ns.db, game, ev)) do say((L["|cffffd100Logro: %s|r\n%s"]):format(a.name, a.text), 2.5) end
 	end
 	if name == "room" or name == "floor" then UI.Save() end
 	if name == "room" then fade = 0.25
-	elseif name == "floor" then fade = 0.25; say(ev[3] and ("Piso %d\n|cffd0b0ff%s|r"):format(ev[2], ev[3]) or ("Piso %d"):format(ev[2]), 2.2)
+	elseif name == "floor" then fade = 0.25; say(ev[3] and (L["Piso %d\n|cffd0b0ff%s|r"]):format(ev[2], ev[3]) or (L["Piso %d"]):format(ev[2]), 2.2)
 	elseif name == "boss" then say(ev[2], 1.8)
 	elseif name == "hurt" then if opt("shake") then shake = 0.15 end
-	elseif name == "clear" then if game.room.kind ~= "start" then say("¡Sala despejada!", 1.2) end
-	elseif name == "stairs" then say("La escalera se abre", 2)
+	elseif name == "clear" then if game.room.kind ~= "start" then say(L["¡Sala despejada!"], 1.2) end
+	elseif name == "stairs" then say(L["La escalera se abre"], 2)
 	elseif name == "relic" then
 		local r = E.RELIC[ev[2]]
 		say(("|cff%s%s|r"):format(E.RARITY[r.rarity].color, r.name), 2)
-	elseif name == "set" then say(("Conjunto completo\n|cff1eff00%s|r"):format(ev[2]), 2.5)
-	elseif name == "secret" then tiledFor = nil; say("¡Un pasaje secreto!", 1.8)
-	elseif name == "phoenix" then say("|cffff8000La Pluma de Fénix arde: revives|r", 2.2)
-	elseif name == "challenge" then say("|cffff9020Sala de desafío|r", 1.5)
-	elseif name == "chest" and ev[2] == "cursed" then say("|cffa335eeCofre maldito|r", 1.2)
-	elseif name == "pickup" and ev[2].kind == "active" then say(("|cffffd100%s|r (Q)"):format(E.ACTIVES[ev[2].id].name), 2)
+	elseif name == "set" then say((L["Conjunto completo\n|cff1eff00%s|r"]):format(ev[2]), 2.5)
+	elseif name == "secret" then tiledFor = nil; say(L["¡Un pasaje secreto!"], 1.8)
+	elseif name == "phoenix" then say(L["|cffff8000La Pluma de Fénix arde: revives|r"], 2.2)
+	elseif name == "challenge" then say(L["|cffff9020Sala de desafío|r"], 1.5)
+	elseif name == "chest" and ev[2] == "cursed" then say(L["|cffa335eeCofre maldito|r"], 1.2)
+	elseif name == "pickup" and ev[2].kind == "active" then say((L["|cffffd100%s|r (Q)"]):format(E.ACTIVES[ev[2].id].name), 2)
 	elseif name == "dead" and ns.db then
 		ns.db.runs = ns.db.runs + 1
 		lastDust = ns.Meta.EndRun(ns.db, game)
@@ -885,7 +886,7 @@ local function text(parent, font, point, x, y)
 	return s
 end
 local menuTitle = text(menu, "GameFontNormalLarge", "TOP", 0, -8)
-menuTitle:SetText("El campamento")
+menuTitle:SetText(L["El campamento"])
 local dustText = text(menu, "GameFontHighlight", "TOPRIGHT", -10, -10)
 local raceText = text(menu, "GameFontHighlightSmall", "TOP", 0, -100)
 local classText = text(menu, "GameFontHighlightSmall", "TOP", 0, -168)
@@ -943,13 +944,13 @@ for i, c in ipairs(Meta.CLASSES) do
 	hover(b, function(self)
 		local d = db()
 		local A = E.ACTIVES[c.active]
-		tip(self, c.name, "ffd100", c.text, Meta.ClassOpen(d, c.id) and ("Empieza con " .. A.name) or ("Se desbloquea con %d de polvo arcano"):format(Meta.UNLOCK[c.id].cost))
+		tip(self, c.name, "ffd100", c.text, Meta.ClassOpen(d, c.id) and (L["Empieza con "] .. A.name) or (L["Se desbloquea con %d de polvo arcano"]):format(Meta.UNLOCK[c.id].cost))
 	end)
 	classBtns[i] = b
 end
 
 local unlockTitle = text(menu, "GameFontNormalSmall", "TOPLEFT", 12, -178)
-unlockTitle:SetText("Desbloqueos (clic para comprar)")
+unlockTitle:SetText(L["Desbloqueos (clic para comprar)"])
 local unlockBtns = {}
 for i, u in ipairs(Meta.UNLOCKS) do
 	local b = CreateFrame("Button", nil, menu)
@@ -957,7 +958,7 @@ for i, u in ipairs(Meta.UNLOCKS) do
 	b:SetPoint("TOPLEFT", 12 + floor((i - 1) / 7) * 234, -192 - ((i - 1) % 7) * 15)
 	b.text = text(b, "GameFontHighlightSmall", "LEFT", 0, 0)
 	b:SetScript("OnClick", function() if Meta.Buy(db(), u.id) then refreshMenu() end end)
-	hover(b, function(self) tip(self, u.name, "b48cff", u.text, ("Cuesta %d de polvo arcano"):format(u.cost)) end)
+	hover(b, function(self) tip(self, u.name, "b48cff", u.text, (L["Cuesta %d de polvo arcano"]):format(u.cost)) end)
 	unlockBtns[i] = b
 end
 
@@ -968,7 +969,7 @@ achBtn.text = text(achBtn, "GameFontNormalSmall", "LEFT", 0, 0)
 hover(achBtn, function(self)
 	local d = db()
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-	GameTooltip:SetText(("Logros (+%d de polvo cada uno)"):format(Meta.ACH_DUST))
+	GameTooltip:SetText((L["Logros (+%d de polvo cada uno)"]):format(Meta.ACH_DUST))
 	for _, a in ipairs(Meta.ACHIEVEMENTS) do
 		local done = d.ach[a.id]
 		GameTooltip:AddDoubleLine(a.name, a.text, done and 0.3 or 0.6, done and 1 or 0.6, done and 0.3 or 0.6, 0.8, 0.8, 0.8)
@@ -979,15 +980,15 @@ local beastBtn = CreateFrame("Button", nil, menu)
 beastBtn:SetSize(150, 16)
 beastBtn:SetPoint("BOTTOMLEFT", 170, 34)
 beastBtn.text = text(beastBtn, "GameFontNormalSmall", "LEFT", 0, 0)
-beastBtn.text:SetText("Bestiario")
+beastBtn.text:SetText(L["Bestiario"])
 hover(beastBtn, function(self)
 	local d = db()
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-	GameTooltip:SetText("Bestiario")
+	GameTooltip:SetText(L["Bestiario"])
 	for kind, m in pairs(E.MOBS) do
 		local b = d.beast[kind]
-		if b then GameTooltip:AddDoubleLine(m.name, ("visto %d · derrotado %d"):format(b.seen, b.kills), 1, 1, 1, 0.7, 0.7, 0.7)
-		else GameTooltip:AddDoubleLine("???", "sin ver", 0.5, 0.5, 0.5, 0.5, 0.5, 0.5) end
+		if b then GameTooltip:AddDoubleLine(m.name, (L["visto %d · derrotado %d"]):format(b.seen, b.kills), 1, 1, 1, 0.7, 0.7, 0.7)
+		else GameTooltip:AddDoubleLine("???", L["sin ver"], 0.5, 0.5, 0.5, 0.5, 0.5, 0.5) end
 	end
 	GameTooltip:Show()
 end)
@@ -996,17 +997,17 @@ local statsText = text(menu, "GameFontDisableSmall", "BOTTOMRIGHT", -12, 37)
 local go = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
 go:SetSize(220, 24)
 go:SetPoint("BOTTOM", 0, 6)
-go:SetText("Bajar a las criptas (Espacio)")
+go:SetText(L["Bajar a las criptas (Espacio)"])
 go:SetScript("OnClick", function() UI.NewGame() end)
 
 -- Opciones: sonido, sacudida, modo daltónico, escala de la ventana, aviso en los vuelos
 local OPTIONS = {
-	{ id = "sound", name = "Sonidos" },
-	{ id = "shake", name = "Sacudir la pantalla al recibir daño" },
-	{ id = "colorblind", name = "Modo daltónico (nombre sobre los élites)" },
-	{ id = "flight", name = "Sugerir una partida al volar" },
-	{ id = "realm", name = "Ranking del reino (canal oculto)" },
-	{ id = "scale", name = "Tamaño de la ventana" },
+	{ id = "sound", name = L["Sonidos"] },
+	{ id = "shake", name = L["Sacudir la pantalla al recibir daño"] },
+	{ id = "colorblind", name = L["Modo daltónico (nombre sobre los élites)"] },
+	{ id = "flight", name = L["Sugerir una partida al volar"] },
+	{ id = "realm", name = L["Ranking del reino (canal oculto)"] },
+	{ id = "scale", name = L["Tamaño de la ventana"] },
 }
 local SCALES = { 0.8, 0.9, 1, 1.15, 1.3 }
 local optPanel = CreateFrame("Frame", nil, menu, "BackdropTemplate")
@@ -1023,14 +1024,14 @@ if optPanel.SetBackdrop then
 end
 optPanel:Hide()
 local optTitle = text(optPanel, "GameFontNormal", "TOP", 0, -10)
-optTitle:SetText("Opciones")
+optTitle:SetText(L["Opciones"])
 local optRows = {}
 local function refreshOptions()
 	local o = db().opts
 	for i, row in ipairs(optRows) do
 		local id = OPTIONS[i].id
 		local v = o[id]
-		local val = id == "scale" and ("%d%%"):format(v * 100) or (v and "|cff1eff00sí|r" or "|cffff5050no|r")
+		local val = id == "scale" and ("%d%%"):format(v * 100) or (v and L["|cff1eff00sí|r"] or "|cffff5050no|r")
 		row.text:SetText(("%s: %s"):format(OPTIONS[i].name, val))
 	end
 	F:SetScale(o.scale or 1)
@@ -1057,13 +1058,13 @@ end
 local optClose = CreateFrame("Button", nil, optPanel, "UIPanelButtonTemplate")
 optClose:SetSize(90, 20)
 optClose:SetPoint("BOTTOM", 0, 8)
-optClose:SetText("Listo")
+optClose:SetText(L["Listo"])
 optClose:SetScript("OnClick", function() optPanel:Hide() end)
 local optBtn = CreateFrame("Button", nil, menu)
 optBtn:SetSize(70, 16)
 optBtn:SetPoint("TOPLEFT", 10, -10)
 optBtn.text = text(optBtn, "GameFontNormalSmall", "LEFT", 0, 0)
-optBtn.text:SetText("Opciones")
+optBtn.text:SetText(L["Opciones"])
 optBtn:SetScript("OnClick", function() refreshOptions(); optPanel:SetShown(not optPanel:IsShown()) end)
 UI.RefreshOptions = refreshOptions
 
@@ -1072,15 +1073,15 @@ local Rank = ns.Rank
 local dayBtn = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
 dayBtn:SetSize(118, 24)
 dayBtn:SetPoint("BOTTOMLEFT", 8, 6)
-dayBtn:SetText("Cripta del Día")
+dayBtn:SetText(L["Cripta del Día"])
 dayBtn:SetScript("OnClick", function() UI.NewGame("day") end)
-hover(dayBtn, function(self) tip(self, "Cripta del Día", "ffd100", "La misma cripta para todos hoy, sin desbloqueos: compite en el ranking del reino y de tu hermandad.", "Tu puntaje se comprueba volviendo a jugar tu partida.") end)
+hover(dayBtn, function(self) tip(self, L["Cripta del Día"], "ffd100", L["La misma cripta para todos hoy, sin desbloqueos: compite en el ranking del reino y de tu hermandad."], L["Tu puntaje se comprueba volviendo a jugar tu partida."]) end)
 local weekBtn = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
 weekBtn:SetSize(118, 24)
 weekBtn:SetPoint("BOTTOMRIGHT", -8, 6)
-weekBtn:SetText("Cripta Semanal")
+weekBtn:SetText(L["Cripta Semanal"])
 weekBtn:SetScript("OnClick", function() UI.NewGame("week") end)
-hover(weekBtn, function(self) tip(self, "Cripta de la Semana", "ffd100", "La misma cripta para todos esta semana (de lunes a domingo).") end)
+hover(weekBtn, function(self) tip(self, L["Cripta de la Semana"], "ffd100", L["La misma cripta para todos esta semana (de lunes a domingo)."]) end)
 
 local rankPanel = CreateFrame("Frame", nil, menu, "BackdropTemplate")
 rankPanel:SetSize(360, 250)
@@ -1109,7 +1110,7 @@ function UI.RefreshRanking()
 	local d = db()
 	local rk = Rank.Init(d, serverTime())
 	local board = rk[rankTab]
-	rankTitle:SetText(rankTab == "guild" and "Hermandad (mejor partida de la temporada)" or Rank.MODES[rankTab])
+	rankTitle:SetText(rankTab == "guild" and L["Hermandad (mejor partida de la temporada)"] or Rank.MODES[rankTab])
 	local top = Rank.Top(board)
 	for i, row in ipairs(rankRows) do
 		local r = top[i]
@@ -1118,16 +1119,16 @@ function UI.RefreshRanking()
 			local race, class = Meta.RACE[e.race], Meta.CLASS[e.class]
 			local crown = i == 1 and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:12|t " or ""
 			local c = class and class.color or { 1, 1, 1 }
-			row:SetText(("%2d. %s|cff%02x%02x%02x%s|r  %d pts · piso %d · %s %s"):format(i, crown, c[1] * 255, c[2] * 255, c[3] * 255, r.name,
+			row:SetText((L["%2d. %s|cff%02x%02x%02x%s|r  %d pts · piso %d · %s %s"]):format(i, crown, c[1] * 255, c[2] * 255, c[3] * 255, r.name,
 				e.score, e.depth, race and race.name or "", e.verified and OK_ICON or (rankTab ~= "guild" and WAIT_ICON or "")))
 		else
-			row:SetText(i == 1 and "|cff808080Nadie todavía. ¡Sé el primero!|r" or "")
+			row:SetText(i == 1 and L["|cff808080Nadie todavía. ¡Sé el primero!|r"] or "")
 		end
 	end
-	rankNote:SetText(rankTab == "guild" and ("La temporada se reinicia cada 30 días. Corona para el primero.")
-		or (OK_ICON .. " verificado volviendo a jugar la partida · " .. WAIT_ICON .. " comprobando"))
+	rankNote:SetText(rankTab == "guild" and (L["La temporada se reinicia cada 30 días. Corona para el primero."])
+		or (OK_ICON .. L[" verificado volviendo a jugar la partida · "] .. WAIT_ICON .. L[" comprobando"]))
 end
-for i, t in ipairs({ { "day", "Día" }, { "week", "Semana" }, { "guild", "Hermandad" } }) do
+for i, t in ipairs({ { "day", L["Día"] }, { "week", L["Semana"] }, { "guild", L["Hermandad"] } }) do
 	local b = CreateFrame("Button", nil, rankPanel, "UIPanelButtonTemplate")
 	b:SetSize(100, 20)
 	b:SetPoint("TOPLEFT", 14 + (i - 1) * 112, -26)
@@ -1137,13 +1138,13 @@ end
 local rankClose = CreateFrame("Button", nil, rankPanel, "UIPanelButtonTemplate")
 rankClose:SetSize(90, 20)
 rankClose:SetPoint("BOTTOM", 0, 8)
-rankClose:SetText("Cerrar")
+rankClose:SetText(L["Cerrar"])
 rankClose:SetScript("OnClick", function() rankPanel:Hide() end)
 local rankBtn = CreateFrame("Button", nil, menu)
 rankBtn:SetSize(70, 16)
 rankBtn:SetPoint("TOPLEFT", 82, -10)
 rankBtn.text = text(rankBtn, "GameFontNormalSmall", "LEFT", 0, 0)
-rankBtn.text:SetText("Rankings")
+rankBtn.text:SetText(L["Rankings"])
 rankBtn:SetScript("OnClick", function()
 	optPanel:Hide()
 	rankPanel:SetShown(not rankPanel:IsShown())
@@ -1177,7 +1178,7 @@ teamAct:SetPoint("BOTTOMLEFT", 14, 10)
 local teamClose = CreateFrame("Button", nil, teamPanel, "UIPanelButtonTemplate")
 teamClose:SetSize(120, 22)
 teamClose:SetPoint("BOTTOMRIGHT", -14, 10)
-teamClose:SetText("Cerrar")
+teamClose:SetText(L["Cerrar"])
 teamClose:SetScript("OnClick", function() teamPanel:Hide() end)
 
 local function mine() local o = Meta.Options(db()); return o.race, o.class end
@@ -1187,34 +1188,34 @@ function UI.RefreshParty()
 	for _, r in ipairs(teamRows) do r:SetText("") end
 	local act
 	if Party.lobby then
-		teamTitle:SetText("Tu expedición")
-		teamNote:SetText(#Party.lobby.list < 2 and "Esperando a tu grupo..." or "Todos bajan por la misma cripta")
+		teamTitle:SetText(L["Tu expedición"])
+		teamNote:SetText(#Party.lobby.list < 2 and L["Esperando a tu grupo..."] or L["Todos bajan por la misma cripta"])
 		for i, m in ipairs(Party.lobby.list) do teamRows[i]:SetText(who(m)) end
-		act = #Party.lobby.list >= 2 and { "Empezar", function() UI.StartTeam(Party.Start(math.random(1, 2147483000))) end }
-			or { "Cancelar", Party.Leave }
+		act = #Party.lobby.list >= 2 and { L["Empezar"], function() UI.StartTeam(Party.Start(math.random(1, 2147483000))) end }
+			or { L["Cancelar"], Party.Leave }
 	elseif Party.joined then
-		teamTitle:SetText("Expedición de " .. Party.joined)
-		teamNote:SetText("Esperando a que empiece...")
-		act = { "Salir", Party.Leave }
+		teamTitle:SetText(L["Expedición de "] .. Party.joined)
+		teamNote:SetText(L["Esperando a que empiece..."])
+		act = { L["Salir"], Party.Leave }
 	elseif Party.invite then
-		teamTitle:SetText(Party.invite .. " abrió una expedición")
-		teamNote:SetText("Bajan juntos por la misma cripta, sin desbloqueos")
-		act = { "Unirme", function() Party.Join(mine()) end }
+		teamTitle:SetText(Party.invite .. L[" abrió una expedición"])
+		teamNote:SetText(L["Bajan juntos por la misma cripta, sin desbloqueos"])
+		act = { L["Unirme"], function() Party.Join(mine()) end }
 	else
-		teamTitle:SetText("Expedición en equipo")
-		teamNote:SetText(IsInGroup and IsInGroup() and "De 2 a 5 de tu grupo" or "Necesitas estar en un grupo")
-		act = { "Abrir", function() Party.Open(mine()) end }
+		teamTitle:SetText(L["Expedición en equipo"])
+		teamNote:SetText(IsInGroup and IsInGroup() and L["De 2 a 5 de tu grupo"] or L["Necesitas estar en un grupo"])
+		act = { L["Abrir"], function() Party.Open(mine()) end }
 	end
 	teamAct:SetText(act[1])
 	teamAct:SetScript("OnClick", function() act[2](); UI.RefreshParty() end)
-	if Party.invite and not menu:IsShown() and not Party.session then say(Party.invite .. " abrió una expedición", 3) end
+	if Party.invite and not menu:IsShown() and not Party.session then say(Party.invite .. L[" abrió una expedición"], 3) end
 end
 
 local teamBtn = CreateFrame("Button", nil, menu)
 teamBtn:SetSize(80, 16)
 teamBtn:SetPoint("TOPLEFT", 160, -10)
 teamBtn.text = text(teamBtn, "GameFontNormalSmall", "LEFT", 0, 0)
-teamBtn.text:SetText("Expedición")
+teamBtn.text:SetText(L["Expedición"])
 teamBtn:SetScript("OnClick", function()
 	optPanel:Hide()
 	rankPanel:Hide()
@@ -1229,7 +1230,7 @@ function UI.StartTeam(s)
 	teamPanel:Hide()
 	if not F:IsShown() and not InCombatLockdown() then F:Show() end
 	UI.NewGame(nil, s)
-	C.Say("expedición en marcha: " .. #s.members .. " bajando por la misma cripta.")
+	C.Say(L["expedición en marcha: "] .. #s.members .. L[" bajando por la misma cripta."])
 end
 
 function refreshMenu()
@@ -1237,13 +1238,13 @@ function refreshMenu()
 	if not Meta.ClassOpen(d, d.class) then d.class = d.realClass end
 	local opts = Meta.Options(d)
 	local race, class = Meta.RACE[opts.race], Meta.CLASS[opts.class]
-	dustText:SetText(("|cffb48cffPolvo arcano: %d|r"):format(d.dust))
+	dustText:SetText((L["|cffb48cffPolvo arcano: %d|r"]):format(d.dust))
 	for i, b in ipairs(raceBtns) do
 		local r = Meta.RACES[i]
 		b.sel:SetShown(r.id == opts.race)
 		b.robe:SetVertexColor(class.color[1], class.color[2], class.color[3])
 	end
-	raceText:SetText(("|cffffd100%s|r · %s"):format(race.name, race.text))
+	raceText:SetText((L["|cffffd100%s|r · %s"]):format(race.name, race.text))
 	for i, b in ipairs(classBtns) do
 		local c = Meta.CLASSES[i]
 		local open = Meta.ClassOpen(d, c.id)
@@ -1251,19 +1252,19 @@ function refreshMenu()
 		b.icon:SetDesaturated(not open)
 		b.lock:SetText(open and "" or Meta.UNLOCK[c.id].cost)
 	end
-	classText:SetText(("|cffffd100%s|r · %s"):format(class.name, class.text))
+	classText:SetText((L["|cffffd100%s|r · %s"]):format(class.name, class.text))
 	for i, b in ipairs(unlockBtns) do
 		local u = Meta.UNLOCKS[i]
 		local owned = d.unlocks[u.id] or (u.class and u.id == d.realClass)
 		local color = owned and "|cff1eff00" or d.dust >= u.cost and "|cffffffff" or "|cff808080"
-		b.text:SetText(("%s%s|r  %s"):format(color, u.name, owned and "· tuyo" or ("(" .. u.cost .. ")")))
+		b.text:SetText(("%s%s|r  %s"):format(color, u.name, owned and L["· tuyo"] or ("(" .. u.cost .. ")")))
 	end
 	local n = 0
 	for _ in pairs(d.ach) do n = n + 1 end
-	achBtn.text:SetText(("Logros %d/%d"):format(n, #Meta.ACHIEVEMENTS))
+	achBtn.text:SetText((L["Logros %d/%d"]):format(n, #Meta.ACHIEVEMENTS))
 	local goal = Meta.NextGoal(d)
-	statsText:SetText(("Partidas %d · Piso más hondo %d%s"):format(d.stats.runs, d.stats.deepest,
-		goal and (" · Próximo: " .. goal.name) or ""))
+	statsText:SetText((L["Partidas %d · Piso más hondo %d%s"]):format(d.stats.runs, d.stats.deepest,
+		goal and (L[" · Próximo: "] .. goal.name) or ""))
 end
 
 function UI.ShowMenu()
@@ -1421,19 +1422,19 @@ C.On("PLAYER_REGEN_DISABLED", function() if F:IsShown() then F:Hide() end end)
 
 function UI.Toggle()
 	if F:IsShown() then F:Hide()
-	elseif InCombatLockdown() then C.Say("termina el combate primero.")
+	elseif InCombatLockdown() then C.Say(L["termina el combate primero."])
 	else F:Show() end
 end
 
 if _G.SalaDeJuegos then
 	SalaDeJuegos.Register({
-		id = "criptas", name = "Criptas de Karazhan", icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+		id = "criptas", name = L["Criptas de Karazhan"], icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
 		addon = "CriptasDeKarazhan", url = "github.com/Jaukedev/criptas-de-karazhan/releases",
-		desc = "Roguelite: baja sala por sala por las criptas sin fondo",
+		desc = L["Roguelite: baja sala por sala por las criptas sin fondo"],
 		open = function() if not F:IsShown() then UI.Toggle() end end,
 		store = function() return ns.db end,
 		status = function()
-			if game and not game.over and game.depth > 1 then return ("Criptas: piso %d"):format(game.depth) end
+			if game and not game.over and game.depth > 1 then return (L["Criptas: piso %d"]):format(game.depth) end
 		end,
 	})
 end
@@ -1458,7 +1459,7 @@ flyIcon:SetPoint("LEFT", 6, 0)
 flyIcon:SetTexture("Interface\Icons\INV_Misc_Bone_HumanSkull_01")
 local flyText = flyBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 flyText:SetPoint("LEFT", flyIcon, "RIGHT", 6, 0)
-flyText:SetText("¿Una bajada a las Criptas mientras vuelas? |cffffd100Clic|r")
+flyText:SetText(L["¿Una bajada a las Criptas mientras vuelas? |cffffd100Clic|r"])
 flyBtn:SetScript("OnClick", function(self)
 	self:Hide()
 	if not F:IsShown() then UI.Toggle() end

@@ -4,12 +4,13 @@
 
 local _, ns = ...
 ns = ns or {}
+local L = ns.L
 local E = ns.Engine
 local R = {}
 ns.Rank = R
 local floor = math.floor
 
-R.MODES = { day = "Cripta del Día", week = "Cripta de la Semana" }
+R.MODES = { day = L["Cripta del Día"], week = L["Cripta de la Semana"] }
 R.TOP = 10
 R.MAX_STEPS = 60 * 60 * 90 -- 90 minutos de juego: más largo no se verifica
 
@@ -74,7 +75,7 @@ function R.Verifier(mode, period, race, class, code)
 	local rec = R.Decode(code)
 	local v = { tok = 1, left = 0, steps = 0 }
 	if not rec or not ns.Meta.RACE[race] or not ns.Meta.CLASS[class] then
-		v.err = "repetición inválida"
+		v.err = L["repetición inválida"]
 		v.Run = function() return true end
 		return v
 	end
@@ -96,7 +97,7 @@ function R.Verifier(mode, period, race, class, code)
 				for _ = 1, n do g:Step(self.input) end
 				g.events = {}
 				self.left, budget, self.steps = self.left - n, budget - n, self.steps + n
-				if self.steps > R.MAX_STEPS then self.err = "demasiado larga"; return true end
+				if self.steps > R.MAX_STEPS then self.err = L["demasiado larga"]; return true end
 			end
 		end
 		if self.left <= 0 and not rec[self.tok] then

@@ -3,6 +3,7 @@
 
 local _, ns = ...
 ns = ns or {}
+local L = ns.L
 local E = ns.Engine
 local G = E.G
 local floor, min, max, sqrt, cos, sin = math.floor, math.min, math.max, math.sqrt, math.cos, math.sin
@@ -18,11 +19,11 @@ function E.XpNeed(level) return 5 + 4 * (level - 1) end
 
 -- Rarezas con los colores de WoW. weight: qué tan seguido sale; price: en la tienda.
 E.RARITY = {
-	{ name = "Común", color = "ffffff", weight = 50, price = 7 },
-	{ name = "Poco común", color = "1eff00", weight = 28, price = 10 },
-	{ name = "Raro", color = "0070dd", weight = 15, price = 14 },
-	{ name = "Épico", color = "a335ee", weight = 6, price = 19 },
-	{ name = "Legendario", color = "ff8000", weight = 1.5, price = 26 },
+	{ name = L["Común"], color = "ffffff", weight = 50, price = 7 },
+	{ name = L["Poco común"], color = "1eff00", weight = 28, price = 10 },
+	{ name = L["Raro"], color = "0070dd", weight = 15, price = 14 },
+	{ name = L["Épico"], color = "a335ee", weight = 6, price = 19 },
+	{ name = L["Legendario"], color = "ff8000", weight = 1.5, price = 26 },
 }
 
 -- Estadísticas: maxHp (medios corazones), dmg, speed (×), reach, crit (%), steal (%), armor (%),
@@ -49,84 +50,84 @@ end
 
 -- Mejoras al subir de nivel (se ofrecen 3 al azar)
 E.UPGRADES = {
-	{ id = "vida", name = "Vigor", text = "+1 corazón", icon = "Spell_Holy_Resurrection", stats = { maxHp = 2 } },
-	{ id = "fuerza", name = "Fuerza", text = "+50% de daño de espada", icon = "Ability_MeleeDamage", stats = { dmg = 0.5 } },
-	{ id = "prisa", name = "Prisa", text = "+12% de velocidad", icon = "spell_nature_swiftness", stats = { speed = 1.12 } },
-	{ id = "alcance", name = "Alcance", text = "Espada 25% más larga", icon = "INV_Spear_06", stats = { reach = 0.25 } },
-	{ id = "critico", name = "Golpe crítico", text = "+10% de golpes dobles", icon = "Ability_Marksmanship", stats = { crit = 10 } },
-	{ id = "robo", name = "Robo de vida", text = "+6% de curarte al matar", icon = "Ability_Racial_BloodRage", stats = { steal = 6 } },
-	{ id = "armadura", name = "Armadura", text = "+8% de esquivar un golpe", icon = "Ability_Defend", stats = { armor = 8 } },
-	{ id = "celeridad", name = "Celeridad", text = "Espada 12% más rápida", icon = "Spell_Nature_TimeStop", stats = { cd = 0.88 } },
-	{ id = "mana", name = "Mente arcana", text = "+2 de maná y lo llena", icon = "INV_Enchant_EssenceMagicLarge", stats = { maxMana = 2 }, refill = true },
-	{ id = "fortuna", name = "Fortuna", text = "+6% de botín y rarezas", icon = "racial_dwarf_findtreasure", stats = { luck = 6 } },
+	{ id = "vida", name = L["Vigor"], text = L["+1 corazón"], icon = "Spell_Holy_Resurrection", stats = { maxHp = 2 } },
+	{ id = "fuerza", name = L["Fuerza"], text = L["+50% de daño de espada"], icon = "Ability_MeleeDamage", stats = { dmg = 0.5 } },
+	{ id = "prisa", name = L["Prisa"], text = L["+12% de velocidad"], icon = "spell_nature_swiftness", stats = { speed = 1.12 } },
+	{ id = "alcance", name = L["Alcance"], text = L["Espada 25% más larga"], icon = "INV_Spear_06", stats = { reach = 0.25 } },
+	{ id = "critico", name = L["Golpe crítico"], text = L["+10% de golpes dobles"], icon = "Ability_Marksmanship", stats = { crit = 10 } },
+	{ id = "robo", name = L["Robo de vida"], text = L["+6% de curarte al matar"], icon = "Ability_Racial_BloodRage", stats = { steal = 6 } },
+	{ id = "armadura", name = L["Armadura"], text = L["+8% de esquivar un golpe"], icon = "Ability_Defend", stats = { armor = 8 } },
+	{ id = "celeridad", name = L["Celeridad"], text = L["Espada 12% más rápida"], icon = "Spell_Nature_TimeStop", stats = { cd = 0.88 } },
+	{ id = "mana", name = L["Mente arcana"], text = L["+2 de maná y lo llena"], icon = "INV_Enchant_EssenceMagicLarge", stats = { maxMana = 2 }, refill = true },
+	{ id = "fortuna", name = L["Fortuna"], text = L["+6% de botín y rarezas"], icon = "racial_dwarf_findtreasure", stats = { luck = 6 } },
 }
 
 -- Objetos activos (tecla Q), gastan maná
 E.ACTIVES = {
-	bow = { name = "Arco del Cazador", cost = 1, icon = "Ability_Hunter_SniperShot", text = "Dispara una flecha (2 de daño)" },
-	nova = { name = "Nova de Escarcha", cost = 3, icon = "Spell_Frost_FrostArmor02", text = "Congela y daña a los cercanos" },
-	blink = { name = "Parpadeo", cost = 2, icon = "Spell_Nature_Cyclone", text = "Te teletransporta 3 casillas" },
-	shield = { name = "Escudo de Luz", cost = 3, icon = "spell_holy_sealofsacrifice", text = "2,5 s sin recibir daño" },
-	charge = { name = "Carga", cost = 2, icon = "Ability_Rogue_Sprint", text = "Embistes 4 casillas dañando a quien toques (3 de daño)" },
-	vanish = { name = "Esfumarse", cost = 2, icon = "Spell_Shadow_Charm", text = "2 s invisible: no te tocan" },
-	heal = { name = "Sanación", cost = 3, icon = "Spell_Holy_Resurrection", text = "Curas 1 corazón" },
+	bow = { name = L["Arco del Cazador"], cost = 1, icon = "Ability_Hunter_SniperShot", text = L["Dispara una flecha (2 de daño)"] },
+	nova = { name = L["Nova de Escarcha"], cost = 3, icon = "Spell_Frost_FrostArmor02", text = L["Congela y daña a los cercanos"] },
+	blink = { name = L["Parpadeo"], cost = 2, icon = "Spell_Nature_Cyclone", text = L["Te teletransporta 3 casillas"] },
+	shield = { name = L["Escudo de Luz"], cost = 3, icon = "spell_holy_sealofsacrifice", text = L["2,5 s sin recibir daño"] },
+	charge = { name = L["Carga"], cost = 2, icon = "Ability_Rogue_Sprint", text = L["Embistes 4 casillas dañando a quien toques (3 de daño)"] },
+	vanish = { name = L["Esfumarse"], cost = 2, icon = "Spell_Shadow_Charm", text = L["2 s invisible: no te tocan"] },
+	heal = { name = L["Sanación"], cost = 3, icon = "Spell_Holy_Resurrection", text = L["Curas 1 corazón"] },
 }
 E.ACTIVE_LIST = { "bow", "nova", "blink", "shield", "charge", "vanish", "heal" }
 
 -- Reliquias. rarity 1..5 · stats (ver E.AddStats) · flag: efecto especial · set: conjunto
 E.RELICS = {
-	{ id = "colmillo", name = "Colmillo de Huargo", rarity = 1, icon = "inv_misc_pelt_wolf_01", text = "+25% de daño", stats = { dmg = 0.25 }, set = "cazador" },
-	{ id = "botas", name = "Botas del Viajero", rarity = 1, icon = "Ability_Rogue_Sprint", text = "+8% de velocidad", stats = { speed = 1.08 }, set = "cazador" },
-	{ id = "amuleto", name = "Amuleto de Vigor", rarity = 1, icon = "INV_Jewelry_Necklace_15", text = "+1 corazón", stats = { maxHp = 2 } },
-	{ id = "bolsa", name = "Bolsa de Pólvora", rarity = 1, icon = "INV_Misc_Bag_08", text = "+3 bombas", stats = { bombs = 3 } },
-	{ id = "llavero", name = "Llavero del Carcelero", rarity = 1, icon = "INV_Misc_Key_11", text = "+2 llaves", stats = { keys = 2 } },
-	{ id = "monedero", name = "Monedero Goblin", rarity = 1, icon = "INV_Misc_Coin_01", text = "+10 de oro, +3% de botín", stats = { gold = 10, luck = 3 } },
-	{ id = "afilar", name = "Piedra de Afilar", rarity = 1, icon = "Trade_BlackSmithing", text = "+6% de crítico", stats = { crit = 6 }, set = "forjaz" },
-	{ id = "guantes", name = "Guantes de Cuero Curtido", rarity = 1, icon = "trade_leatherworking", text = "Espada 6% más rápida", stats = { cd = 0.94 } },
-	{ id = "capa", name = "Capa de Lana", rarity = 1, icon = "trade_tailoring", text = "+6% de esquivar", stats = { armor = 6 } },
-	{ id = "runa", name = "Runa de Maná", rarity = 1, icon = "INV_Misc_Rune_01", text = "+2 de maná", stats = { maxMana = 2 }, set = "medivh" },
-	{ id = "mapa", name = "Mapa de la Cripta", rarity = 1, icon = "INV_Misc_Map_01", text = "Ves todo el piso en el mapa", flag = "map" },
-	{ id = "raiz", name = "Raíz de Paz", rarity = 2, icon = "INV_Misc_Herb_01", text = "Curas ½ corazón al limpiar una sala", flag = "clearHeal" },
-	{ id = "catalejo", name = "Catalejo Enano", rarity = 2, icon = "INV_Misc_Spyglass_02", text = "Ves las salas secretas en el mapa", flag = "seer" },
-	{ id = "pocion", name = "Poción de Sanación Mayor", rarity = 2, icon = "INV_Potion_12", text = "+1 corazón y te cura del todo", stats = { maxHp = 2 }, heal = true },
-	{ id = "lanza", name = "Lanza de Guardia", rarity = 2, icon = "INV_Spear_06", text = "Espada 35% más larga", stats = { reach = 0.35 } },
-	{ id = "reloj", name = "Reloj de Bolsillo", rarity = 2, icon = "INV_Misc_PocketWatch_01", text = "Espada 10% más rápida", stats = { cd = 0.9 } },
-	{ id = "ojo", name = "Ojo Vigilante", rarity = 2, icon = "INV_Misc_Eye_04", text = "+10% de crítico", stats = { crit = 10 } },
-	{ id = "trebol", name = "Flor de la Suerte", rarity = 2, icon = "INV_Misc_Flower_02", text = "+10% de botín", stats = { luck = 10 } },
-	{ id = "espinas", name = "Aura de Espinas", rarity = 2, icon = "Ability_GhoulFrenzy", text = "Al recibir daño, dañas a los cercanos", flag = "thorns" },
-	{ id = "iman", name = "Imán Gnómico", rarity = 2, icon = "INV_Misc_Gear_01", text = "El botín viene hacia ti", flag = "magnet" },
-	{ id = "sed", name = "Sed de Sangre", rarity = 2, icon = "Ability_Racial_BloodRage", text = "+8% de curarte al matar", stats = { steal = 8 } },
-	{ id = "fragmento", name = "Fragmento de Alma", rarity = 2, icon = "INV_Enchant_ShardGlowingSmall", text = "+1 de maná por enemigo", flag = "manaOnKill" },
-	{ id = "pagare", name = "Pagaré Goblin", rarity = 2, icon = "INV_Letter_15", text = "La tienda cobra 25% menos", flag = "discount" },
-	{ id = "emboscada", name = "Daga de Emboscada", rarity = 2, icon = "INV_Weapon_ShortBlade_04", text = "Daño doble a enemigos sin heridas", flag = "firstStrike" },
-	{ id = "aliento", name = "Segundo Aliento", rarity = 2, icon = "Spell_Nature_Tranquility", text = "Más tiempo invulnerable tras un golpe", flag = "secondWind" },
-	{ id = "tomo", name = "Tomo de la Biblioteca", rarity = 2, icon = "INV_Misc_Book_05", text = "+2 de maná, +4% de crítico", stats = { maxMana = 2, crit = 4 }, set = "medivh" },
-	{ id = "furia", name = "Furia del Berserker", rarity = 3, icon = "Spell_Fire_Incinerate", text = "Daño doble con 1 corazón o menos", flag = "lastStand" },
-	{ id = "pacto", name = "Pacto de Sangre", rarity = 3, icon = "Spell_Shadow_Charm", text = "+2 de maná al recibir daño", flag = "bloodMana" },
-	{ id = "escarcha", name = "Hoja de Escarcha", rarity = 3, icon = "Spell_Frost_FrostArmor02", text = "La espada aturde más tiempo", flag = "frost" },
-	{ id = "luz", name = "Espada de Luz", rarity = 3, icon = "Spell_Holy_SearingLight", text = "Con la vida llena, la espada lanza un haz", flag = "beam" },
-	{ id = "carcaj", name = "Carcaj Élfico", rarity = 3, icon = "Ability_Hunter_AspectOfTheMonkey", text = "El arco dispara tres flechas", flag = "doubleShot", set = "cazador" },
-	{ id = "polvora", name = "Pólvora de Forjaz", rarity = 3, icon = "trade_engineering", text = "Bombas más grandes y fuertes", flag = "bigBomb", set = "forjaz" },
-	{ id = "corona", name = "Corona del Rey Limo", rarity = 3, icon = "INV_Misc_Gem_Variety_01", text = "+1 corazón, +25% de daño", stats = { maxHp = 2, dmg = 0.25 } },
-	{ id = "martillo", name = "Martillo de Forjaz", rarity = 3, icon = "INV_Hammer_03", text = "+50% de daño, 5% más lento", stats = { dmg = 0.5, speed = 0.95 }, set = "forjaz" },
-	{ id = "estrellas", name = "Polvo de Estrellas", rarity = 3, icon = "Spell_Nature_StarFall", text = "+8% de botín, +6% de crítico", stats = { luck = 8, crit = 6 } },
-	{ id = "eco", name = "Eco Arcano", rarity = 3, icon = "Spell_Nature_WispSplode", text = "Los enemigos estallan al morir", flag = "chain" },
-	{ id = "ganzua", name = "Llave Maestra", rarity = 3, icon = "INV_Misc_Key_13", text = "Abres cofres cerrados sin llave", flag = "skeleton" },
-	{ id = "grimorio", name = "Grimorio de Medivh", rarity = 4, icon = "INV_Misc_Book_11", text = "+4 de maná; los objetos cuestan 1 menos", stats = { maxMana = 4 }, flag = "cheapMana", set = "medivh" },
-	{ id = "talisman", name = "Talismán del Guardián", rarity = 4, icon = "INV_Jewelry_Talisman_06", text = "+12% de esquivar, +1 corazón", stats = { armor = 12, maxHp = 2 } },
-	{ id = "arena", name = "Arena del Tiempo", rarity = 4, icon = "Spell_Holy_BorrowedTime", text = "Los enemigos nuevos son 15% más lentos", flag = "slow" },
-	{ id = "fenix", name = "Pluma de Fénix", rarity = 4, icon = "Spell_Holy_Resurrection", text = "Al morir, revives una vez", flag = "phoenix" },
-	{ id = "vacio", name = "Corazón del Vacío", rarity = 5, icon = "Spell_Shadow_AntiShadow", text = "+100% de daño, −1 corazón", stats = { dmg = 1, maxHp = -2 } },
-	{ id = "atiesh", name = "Fragmento de Atiesh", rarity = 5, icon = "Spell_Nature_StarFall", text = "+50% de daño, +4 de maná, espada más rápida, +10% de crítico", stats = { dmg = 0.5, maxMana = 4, cd = 0.85, crit = 10 } },
+	{ id = "colmillo", name = L["Colmillo de Huargo"], rarity = 1, icon = "inv_misc_pelt_wolf_01", text = L["+25% de daño"], stats = { dmg = 0.25 }, set = "cazador" },
+	{ id = "botas", name = L["Botas del Viajero"], rarity = 1, icon = "Ability_Rogue_Sprint", text = L["+8% de velocidad"], stats = { speed = 1.08 }, set = "cazador" },
+	{ id = "amuleto", name = L["Amuleto de Vigor"], rarity = 1, icon = "INV_Jewelry_Necklace_15", text = L["+1 corazón"], stats = { maxHp = 2 } },
+	{ id = "bolsa", name = L["Bolsa de Pólvora"], rarity = 1, icon = "INV_Misc_Bag_08", text = L["+3 bombas"], stats = { bombs = 3 } },
+	{ id = "llavero", name = L["Llavero del Carcelero"], rarity = 1, icon = "INV_Misc_Key_11", text = L["+2 llaves"], stats = { keys = 2 } },
+	{ id = "monedero", name = L["Monedero Goblin"], rarity = 1, icon = "INV_Misc_Coin_01", text = L["+10 de oro, +3% de botín"], stats = { gold = 10, luck = 3 } },
+	{ id = "afilar", name = L["Piedra de Afilar"], rarity = 1, icon = "Trade_BlackSmithing", text = L["+6% de crítico"], stats = { crit = 6 }, set = "forjaz" },
+	{ id = "guantes", name = L["Guantes de Cuero Curtido"], rarity = 1, icon = "trade_leatherworking", text = L["Espada 6% más rápida"], stats = { cd = 0.94 } },
+	{ id = "capa", name = L["Capa de Lana"], rarity = 1, icon = "trade_tailoring", text = L["+6% de esquivar"], stats = { armor = 6 } },
+	{ id = "runa", name = L["Runa de Maná"], rarity = 1, icon = "INV_Misc_Rune_01", text = L["+2 de maná"], stats = { maxMana = 2 }, set = "medivh" },
+	{ id = "mapa", name = L["Mapa de la Cripta"], rarity = 1, icon = "INV_Misc_Map_01", text = L["Ves todo el piso en el mapa"], flag = "map" },
+	{ id = "raiz", name = L["Raíz de Paz"], rarity = 2, icon = "INV_Misc_Herb_01", text = L["Curas ½ corazón al limpiar una sala"], flag = "clearHeal" },
+	{ id = "catalejo", name = L["Catalejo Enano"], rarity = 2, icon = "INV_Misc_Spyglass_02", text = L["Ves las salas secretas en el mapa"], flag = "seer" },
+	{ id = "pocion", name = L["Poción de Sanación Mayor"], rarity = 2, icon = "INV_Potion_12", text = L["+1 corazón y te cura del todo"], stats = { maxHp = 2 }, heal = true },
+	{ id = "lanza", name = L["Lanza de Guardia"], rarity = 2, icon = "INV_Spear_06", text = L["Espada 35% más larga"], stats = { reach = 0.35 } },
+	{ id = "reloj", name = L["Reloj de Bolsillo"], rarity = 2, icon = "INV_Misc_PocketWatch_01", text = L["Espada 10% más rápida"], stats = { cd = 0.9 } },
+	{ id = "ojo", name = L["Ojo Vigilante"], rarity = 2, icon = "INV_Misc_Eye_04", text = L["+10% de crítico"], stats = { crit = 10 } },
+	{ id = "trebol", name = L["Flor de la Suerte"], rarity = 2, icon = "INV_Misc_Flower_02", text = L["+10% de botín"], stats = { luck = 10 } },
+	{ id = "espinas", name = L["Aura de Espinas"], rarity = 2, icon = "Ability_GhoulFrenzy", text = L["Al recibir daño, dañas a los cercanos"], flag = "thorns" },
+	{ id = "iman", name = L["Imán Gnómico"], rarity = 2, icon = "INV_Misc_Gear_01", text = L["El botín viene hacia ti"], flag = "magnet" },
+	{ id = "sed", name = L["Sed de Sangre"], rarity = 2, icon = "Ability_Racial_BloodRage", text = L["+8% de curarte al matar"], stats = { steal = 8 } },
+	{ id = "fragmento", name = L["Fragmento de Alma"], rarity = 2, icon = "INV_Enchant_ShardGlowingSmall", text = L["+1 de maná por enemigo"], flag = "manaOnKill" },
+	{ id = "pagare", name = L["Pagaré Goblin"], rarity = 2, icon = "INV_Letter_15", text = L["La tienda cobra 25% menos"], flag = "discount" },
+	{ id = "emboscada", name = L["Daga de Emboscada"], rarity = 2, icon = "INV_Weapon_ShortBlade_04", text = L["Daño doble a enemigos sin heridas"], flag = "firstStrike" },
+	{ id = "aliento", name = L["Segundo Aliento"], rarity = 2, icon = "Spell_Nature_Tranquility", text = L["Más tiempo invulnerable tras un golpe"], flag = "secondWind" },
+	{ id = "tomo", name = L["Tomo de la Biblioteca"], rarity = 2, icon = "INV_Misc_Book_05", text = L["+2 de maná, +4% de crítico"], stats = { maxMana = 2, crit = 4 }, set = "medivh" },
+	{ id = "furia", name = L["Furia del Berserker"], rarity = 3, icon = "Spell_Fire_Incinerate", text = L["Daño doble con 1 corazón o menos"], flag = "lastStand" },
+	{ id = "pacto", name = L["Pacto de Sangre"], rarity = 3, icon = "Spell_Shadow_Charm", text = L["+2 de maná al recibir daño"], flag = "bloodMana" },
+	{ id = "escarcha", name = L["Hoja de Escarcha"], rarity = 3, icon = "Spell_Frost_FrostArmor02", text = L["La espada aturde más tiempo"], flag = "frost" },
+	{ id = "luz", name = L["Espada de Luz"], rarity = 3, icon = "Spell_Holy_SearingLight", text = L["Con la vida llena, la espada lanza un haz"], flag = "beam" },
+	{ id = "carcaj", name = L["Carcaj Élfico"], rarity = 3, icon = "Ability_Hunter_AspectOfTheMonkey", text = L["El arco dispara tres flechas"], flag = "doubleShot", set = "cazador" },
+	{ id = "polvora", name = L["Pólvora de Forjaz"], rarity = 3, icon = "trade_engineering", text = L["Bombas más grandes y fuertes"], flag = "bigBomb", set = "forjaz" },
+	{ id = "corona", name = L["Corona del Rey Limo"], rarity = 3, icon = "INV_Misc_Gem_Variety_01", text = L["+1 corazón, +25% de daño"], stats = { maxHp = 2, dmg = 0.25 } },
+	{ id = "martillo", name = L["Martillo de Forjaz"], rarity = 3, icon = "INV_Hammer_03", text = L["+50% de daño, 5% más lento"], stats = { dmg = 0.5, speed = 0.95 }, set = "forjaz" },
+	{ id = "estrellas", name = L["Polvo de Estrellas"], rarity = 3, icon = "Spell_Nature_StarFall", text = L["+8% de botín, +6% de crítico"], stats = { luck = 8, crit = 6 } },
+	{ id = "eco", name = L["Eco Arcano"], rarity = 3, icon = "Spell_Nature_WispSplode", text = L["Los enemigos estallan al morir"], flag = "chain" },
+	{ id = "ganzua", name = L["Llave Maestra"], rarity = 3, icon = "INV_Misc_Key_13", text = L["Abres cofres cerrados sin llave"], flag = "skeleton" },
+	{ id = "grimorio", name = L["Grimorio de Medivh"], rarity = 4, icon = "INV_Misc_Book_11", text = L["+4 de maná; los objetos cuestan 1 menos"], stats = { maxMana = 4 }, flag = "cheapMana", set = "medivh" },
+	{ id = "talisman", name = L["Talismán del Guardián"], rarity = 4, icon = "INV_Jewelry_Talisman_06", text = L["+12% de esquivar, +1 corazón"], stats = { armor = 12, maxHp = 2 } },
+	{ id = "arena", name = L["Arena del Tiempo"], rarity = 4, icon = "Spell_Holy_BorrowedTime", text = L["Los enemigos nuevos son 15% más lentos"], flag = "slow" },
+	{ id = "fenix", name = L["Pluma de Fénix"], rarity = 4, icon = "Spell_Holy_Resurrection", text = L["Al morir, revives una vez"], flag = "phoenix" },
+	{ id = "vacio", name = L["Corazón del Vacío"], rarity = 5, icon = "Spell_Shadow_AntiShadow", text = L["+100% de daño, −1 corazón"], stats = { dmg = 1, maxHp = -2 } },
+	{ id = "atiesh", name = L["Fragmento de Atiesh"], rarity = 5, icon = "Spell_Nature_StarFall", text = L["+50% de daño, +4 de maná, espada más rápida, +10% de crítico"], stats = { dmg = 0.5, maxMana = 4, cd = 0.85, crit = 10 } },
 }
 E.RELIC = {}
 for _, r in ipairs(E.RELICS) do E.RELIC[r.id] = r end
 
 -- Conjuntos: con todas las piezas, un bono
 E.SETS = {
-	cazador = { name = "Equipo del Cazador", pieces = { "colmillo", "botas", "carcaj" }, text = "+15% de velocidad, +50% de daño", stats = { speed = 1.15, dmg = 0.5 } },
-	forjaz = { name = "Herencia de Forjaz", pieces = { "afilar", "polvora", "martillo" }, text = "+10% de esquivar, +5 bombas", stats = { armor = 10, bombs = 5 } },
-	medivh = { name = "Legado de Medivh", pieces = { "runa", "tomo", "grimorio" }, text = "+10% de crítico, +2 de maná", stats = { crit = 10, maxMana = 2 } },
+	cazador = { name = L["Equipo del Cazador"], pieces = { "colmillo", "botas", "carcaj" }, text = L["+15% de velocidad, +50% de daño"], stats = { speed = 1.15, dmg = 0.5 } },
+	forjaz = { name = L["Herencia de Forjaz"], pieces = { "afilar", "polvora", "martillo" }, text = L["+10% de esquivar, +5 bombas"], stats = { armor = 10, bombs = 5 } },
+	medivh = { name = L["Legado de Medivh"], pieces = { "runa", "tomo", "grimorio" }, text = L["+10% de crítico, +2 de maná"], stats = { crit = 10, maxMana = 2 } },
 }
 
 local function rotate(ux, uy, a) return ux * cos(a) - uy * sin(a), ux * sin(a) + uy * cos(a) end

@@ -2,6 +2,7 @@
 
 local ADDON, ns = ...
 ns = ns or {}
+local L = ns.L
 local C = {}
 ns.Core = C
 
@@ -45,7 +46,7 @@ function C.Me()
 end
 
 function C.Say(msg)
-	DEFAULT_CHAT_FRAME:AddMessage("|cffb48cffCriptas de Karazhan:|r " .. msg)
+	DEFAULT_CHAT_FRAME:AddMessage(L["|cffb48cffCriptas de Karazhan:|r "] .. msg)
 end
 
 SLASH_CRIPTASDEKARAZHAN1 = "/karazhan"
@@ -53,8 +54,8 @@ SLASH_CRIPTASDEKARAZHAN2 = "/criptas"
 SlashCmdList.CRIPTASDEKARAZHAN = function(arg)
 	if arg and arg:lower():match("^rend") then
 		local p = ns.UI.perf
-		if p.n == 0 then C.Say("abre la ventana y juega un rato para medir.") return end
-		C.Say(("%.2f ms por cuadro en promedio, %.2f el peor (%d cuadros)."):format(p.total / p.n, p.worst, p.n))
+		if p.n == 0 then C.Say(L["abre la ventana y juega un rato para medir."]) return end
+		C.Say((L["%.2f ms por cuadro en promedio, %.2f el peor (%d cuadros)."]):format(p.total / p.n, p.worst, p.n))
 		return
 	end
 	ns.UI.Toggle()
