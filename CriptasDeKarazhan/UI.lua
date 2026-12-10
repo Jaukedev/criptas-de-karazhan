@@ -1442,8 +1442,7 @@ end
 -- En los vuelos: al despegar, un aviso con un botón para jugar (como Asedio). Al aterrizar no se
 -- corta nada: la partida sigue y se guarda sola.
 local flyBtn = CreateFrame("Button", "CriptasDeKarazhanVuelo", UIParent, "BackdropTemplate")
-flyBtn:SetSize(300, 34)
-flyBtn:SetPoint("TOP", 0, -150)
+flyBtn:SetSize(230, 42) -- mismo tamaño que el botón de vuelo de Asedio, para apilarse debajo
 flyBtn:SetFrameStrata("HIGH")
 if flyBtn.SetBackdrop then
 	flyBtn:SetBackdrop({
@@ -1454,12 +1453,15 @@ if flyBtn.SetBackdrop then
 	flyBtn:SetBackdropBorderColor(0.7, 0.55, 1)
 end
 local flyIcon = flyBtn:CreateTexture(nil, "ARTWORK")
-flyIcon:SetSize(24, 24)
+flyIcon:SetSize(30, 30)
 flyIcon:SetPoint("LEFT", 6, 0)
 flyIcon:SetTexture("Interface\\AddOns\\CriptasDeKarazhan\\Media\\Icon")
-local flyText = flyBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-flyText:SetPoint("LEFT", flyIcon, "RIGHT", 6, 0)
-flyText:SetText(L["¿Una bajada a las Criptas mientras vuelas? |cffffd100Clic|r"])
+local flyText = flyBtn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+flyText:SetPoint("TOPLEFT", flyIcon, "TOPRIGHT", 8, -1)
+flyText:SetText(L["Jugar Criptas de Karazhan"])
+local flySub = flyBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+flySub:SetPoint("BOTTOMLEFT", flyIcon, "BOTTOMRIGHT", 8, 1)
+flySub:SetText(L["una bajada a las criptas mientras vuelas"])
 flyBtn:SetScript("OnClick", function(self)
 	self:Hide()
 	if not F:IsShown() then UI.Toggle() end
@@ -1467,17 +1469,25 @@ end)
 flyBtn:Hide()
 UI.flyBtn = flyBtn
 
+-- Debajo del botón de Asedio, o del temporizador de vuelo de Polestar, para no taparse entre ellos.
+local function placeFly()
+	flyBtn:ClearAllPoints()
+	local asedio, timer = _G.AsedioArcanoMini, _G.PolestarFlightTimer
+	if asedio and asedio:IsShown() and asedio.wide then flyBtn:SetPoint("TOP", asedio, "BOTTOM", 0, -4)
+	elseif timer and timer:IsShown() then flyBtn:SetPoint("TOP", timer, "BOTTOM", 0, -6)
+	else flyBtn:SetPoint("TOP", 0, -120) end
+end
+
 UI.flying = false
 function UI.CheckFlight()
 	local now = UnitOnTaxi and UnitOnTaxi("player") and true or false
-	if now == UI.flying then return end
-	UI.flying = now
 	if now and opt("flight") and not F:IsShown() and not InCombatLockdown() then
-		flyBtn:Show()
-		sound("click")
-		if C_Timer then C_Timer.After(30, function() flyBtn:Hide() end) end
-	elseif not now then
+		placeFly() -- cada segundo: Asedio puede aparecer o irse durante el vuelo
+		if not flyBtn:IsShown() then flyBtn:Show() end
+		if not UI.flying then sound("click") end
+	else
 		flyBtn:Hide()
 	end
+	UI.flying = now
 end
 if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(1, UI.CheckFlight) end

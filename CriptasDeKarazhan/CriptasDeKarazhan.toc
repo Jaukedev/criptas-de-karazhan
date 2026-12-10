@@ -9,7 +9,7 @@
 ## Notes-ptBR: Roguelite de ação: desça sala por sala pelas criptas sem fundo de Karazhan. /karazhan
 ## IconTexture: Interface/AddOns/CriptasDeKarazhan/Media/Icon
 ## Author: Deme
-## Version: 1.2.0
+## Version: 1.2.1
 ## SavedVariables: CriptasDeKarazhanDB
 
 SalaDeJuegos.lua
