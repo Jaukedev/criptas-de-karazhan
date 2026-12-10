@@ -137,7 +137,8 @@ add({
 	["¡Subes de nivel! Elige una mejora"] = { "Level up! Choose an upgrade", "Subiu de nível! Escolha uma melhoria" },
 	["¡Un pasaje secreto!"] = { "A secret passage!", "Uma passagem secreta!" },
 	["· tuyo"] = { "· yours", "· seu" },
-	["¿Una bajada a las Criptas mientras vuelas? |cffffd100Clic|r"] = { "A trip down the Crypts while you fly? |cffffd100Click|r", "Uma descida às Criptas enquanto voa? |cffffd100Clique|r" },
+	["Jugar Criptas de Karazhan"] = { "Play Crypts of Karazhan", "Jogar Criptas de Karazhan" },
+	["una bajada a las criptas mientras vuelas"] = { "a trip down the crypts while you fly", "uma descida às criptas enquanto voa" },
 })
 
 -- Monstruos, jefes, pisos y rarezas
